@@ -1,6 +1,7 @@
-# 声音：配乐、旁白、字幕
+# 声音：单独做音频、给视频配声音
 
 ## 目录
+- 单独做音频（背景音乐、短音乐、音效、播客、剪辑）
 - 声音的优先级
 - 用户自带音乐
 - 合成配乐（music.cjs）
@@ -9,6 +10,54 @@
 - 字幕
 - 响度标准
 - 不靠耳朵的检查
+
+## 单独做音频
+
+没有画面时走这里。交付给用户听时用 `![](路径.wav)` 内嵌；**你听不到，所以音乐至少给 2 版**，并说明只测过响度和时长。
+
+### 背景音乐、短音乐
+
+```bash
+bash "${SKILL_DIR}/scripts/new.sh" audio --audio      # 得到 bgm.json（约 1 分钟）和 jingle.json（6 秒）
+node "${SKILL_DIR}/scripts/music.cjs" audio/bgm.json audio/a.wav
+node "${SKILL_DIR}/scripts/music.cjs" audio/bgm.json audio/b.wav --genre warm --seed 5
+```
+
+先问用途和情绪，按下文「先选曲风」的表定 `genre`。没有画面要对，所以：
+- `bar` 按想要的速度定（BPM = 240 / bar），`anchor` 写 0，`duration` 和每段长度都取 `bar` 的整数倍，段落按 4 或 8 小节分。
+- 结构：1 分钟以内 `intro → groove → drop → outro`；2–3 分钟重复一遍主体，中间用 `calm` 或 `break` 隔开，第二遍 `drop` 更长。同一段不要超过 16 小节。
+- 片头、播客开场 3–8 秒：先起势，名字出现的时刻落在长和弦上，照 `jingle.json` 改。
+
+**无缝循环**（游戏、直播间、等待音）：从主体里截整数个和弦循环，把结尾和开头叠化。例：`bgm.json` 里 9.6–28.8 秒正好 8 小节：
+
+```bash
+A=9.6; B=28.8; X=0.08
+ffmpeg -v error -y -i bgm.wav -filter_complex "[0]atrim=$(echo "$A+$X"|bc):$(echo "$B+$X"|bc),asetpts=PTS-STARTPTS[a];[0]atrim=$A:$(echo "$A+$X"|bc),asetpts=PTS-STARTPTS[b];[a][b]acrossfade=d=${X}:c1=tri:c2=tri" loop.wav
+ffmpeg -v error -y -stream_loop 2 -i loop.wav -c copy loop-x3.wav      # 连放 3 遍给用户听接缝
+```
+
+循环用 WAV 或 OGG，MP3 首尾会带一小段空白。
+
+### 音效
+
+见 `references/sfx.md`：280 多个内置音效（`sfx.cjs find 门` 用中文搜）、按时间排音效、自己造、去网站找、录音入库。
+
+### 播客、有声内容
+
+1. 人声：用户录音，或用 `moss-tts` 技能逐句合成。
+2. 清理录音：`-af "highpass=f=80,afftdn=nf=-25,acompressor=threshold=-20dB:ratio=3:attack=10:release=120"`；去长停顿加 `silenceremove=stop_periods=-1:stop_duration=0.7:stop_threshold=-38dB`。噪音大时降噪别太狠，人声会发闷。
+3. 拼接：开场短音乐 → 人声（音乐压到人声下 15–18 dB 再淡出）→ 段落间 1 秒过门 → 结尾音乐。配方见 ffmpeg-recipes 的「音频」。
+4. 响度：播客 -16 LUFS，真峰值 ≤ -1 dBTP。
+
+### 剪辑与导出
+
+```bash
+ffmpeg -i in.wav -ss 12.5 -to 48 -af "afade=in:d=0.02,afade=out:st=35.2:d=0.3" cut.wav   # 剪一段，首尾淡化防爆音
+ffmpeg -i in.wav -c:a libmp3lame -b:a 192k out.mp3                                        # MP3
+ffmpeg -i in.wav -c:a aac -b:a 192k out.m4a                                               # M4A，手机铃声、公众号
+```
+
+原文件不覆盖。分离人声和伴奏、修音、克隆别人的声音，这里做不了。
 
 ## 声音的优先级
 

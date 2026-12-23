@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>风格：层叠剪纸</title>
+<!-- 配方、适用场合和禁忌见 references/styles.md 的「层叠剪纸」。文案是虚构示例，换成用户给的内容。 -->
+<style>*{box-sizing:border-box;margin:0}body{background:#8a8d91;padding:40px}[data-image]{position:relative;overflow:hidden;width:1080px;height:1440px}svg{display:block;width:1080px;height:1440px}</style>
+<section data-image="papercut">
+<svg viewBox="0 0 1080 1440" style="background:#04203c"><defs><filter id="s" filterUnits="userSpaceOnUse" x="-60" y="-300" width="1200" height="1800"><feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#021020" flood-opacity=".6"/></filter></defs><circle cx="560" cy="650" r="150" fill="#ffe8a8" opacity=".95"/><g id="f"></g>
+<g filter="url(#s)" fill="#0b3a60"><path d="M300 800C360 690 560 670 690 740 740 768 780 756 806 716 800 700 770 690 752 660 796 660 822 672 836 690 850 668 880 650 920 652 904 690 872 704 858 722 846 830 740 890 600 890 470 890 340 880 300 800Z"/></g><path d="M330 826Q450 890 640 868M350 846Q460 890 600 882" stroke="#8fd0d8" stroke-width="5" fill="none"/><circle cx="386" cy="786" r="8" fill="#ffe8a8"/><g id="u"></g><g id="f2"></g>
+<g font-family="Songti SC" font-weight="900" fill="#0a3557"><text x="540" y="190" text-anchor="middle" font-size="128" letter-spacing="20" dx="10">鲸落之前</text><text x="540" y="1382" text-anchor="middle" font-size="36" font-weight="700" letter-spacing="6">一本给孩子的深海立体书</text></g></svg>
+</section>
+<script>// 由深到浅一层层盖上去，每层挖一个不规则的洞；越靠外越浅、洞越大
+const L=[["#0c4a74",290,3],["#1b6c93",350,5],["#4295ac",398,8],["#8cc6c9",444,12],["#dcefe6",478,17]];const H=L.map(([c,r,s])=>{let d="M-40-40H1120V1480H-40Z M";for(let a=0;a<=120;a++){const t=a/120*6.28318,q=r+26*Math.sin(3*t+s)+16*Math.sin(5*t+s*2)+(Math.sin(t)>0?14*Math.sin(17*t+s):0);d+=(a?"L":"")+(550+q*.98*Math.cos(t)).toFixed(1)+" "+(790+q*1.0*Math.sin(t)).toFixed(1)+" "}return`<path d="${d}Z" fill="${c}" fill-rule="evenodd" filter="url(#s)"/>`});f.innerHTML=H.slice(0,3).join("");f2.innerHTML=H.slice(3).join("");
+u.innerHTML=[[200,"#1b6c93"],[880,"#4295ac"],[300,"#0c4a74"],[800,"#1b6c93"]].map(([x,c],i)=>`<g filter="url(#s)" transform="translate(${x} ${1290-i*12}) scale(${i%2?-1:1} 1)"><path d="M0 0C-20-80 40-120 10-200 60-140 30-90 50-40 60-90 100-110 96-160 130-90 80-50 90 0Z" fill="${c}"/></g>`).join("")</script>
+</html>

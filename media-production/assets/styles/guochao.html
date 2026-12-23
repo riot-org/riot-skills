@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>风格：国潮</title>
+<!-- 配方、适用场合和禁忌见 references/styles.md 的「国潮」。文案是虚构示例，换成用户给的内容。 -->
+<style>*{box-sizing:border-box;margin:0}body{background:#8a8d91;padding:40px}[data-image]{position:relative;overflow:hidden;width:1080px;height:1440px}svg{display:block;width:1080px;height:1440px}</style>
+<section data-image="guochao">
+<svg viewBox="0 0 1080 1440" style="background:#c4241c"><circle cx="540" cy="520" r="372" fill="#f4c65c"/><circle cx="540" cy="520" r="334" fill="none" stroke="#c4241c" stroke-width="5"/><g id="c"></g><g id="wv"></g>
+<g font-family="Baoli SC" text-anchor="middle" fill="#a3150f"><text x="540" y="486" font-size="272">中</text><text x="540" y="746" font-size="272">秋</text></g><text x="540" y="1384" text-anchor="middle" font-family="Baoli SC" font-size="50" letter-spacing="10" fill="#fbe9c0">八月十五 回家吃饭</text></svg>
+</section>
+<script>let h="";const cloud=(x,y,s,f)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="${f}" stroke="#f4c65c" stroke-width="5"><path d="M0 0c-46 0-56-58-8-66 0-56 82-66 98-18 36-26 86 4 74 44 46 0 46 40 8 40Z"/><path d="M40-22c-20-8-14-38 8-36 18 2 16 26 2 24M108-20c-16-10-8-36 12-32 16 4 12 24 0 22" fill="none"/></g>`;
+c.innerHTML=cloud(20,250,1.5,"#0f6b6b")+cloud(800,330,1.45,"#0f6b6b")+cloud(740,850,1.7,"#c4241c")+cloud(60,900,1.3,"#c4241c");
+for(let r=0;r<6;r++)for(let k=-1;k<8;k++){const x=k*180+(r%2)*90,y=1030+r*56;["#0a4a50","#f4c65c","#0f6b6b","#fbe9c0","#0f6b6b"].forEach((f,i)=>h+=`<circle cx="${x}" cy="${y}" r="${100-i*18-(i%2?6:0)}" fill="${f}"/>`)}wv.innerHTML=h+'<path d="M0 1306H1080V1440H0Z" fill="#0a4a50"/><path d="M0 1306H1080" stroke="#f4c65c" stroke-width="7"/>'</script>
+</html>

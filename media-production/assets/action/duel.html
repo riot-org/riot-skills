@@ -1,0 +1,55 @@
+<!doctype html><meta charset="utf-8"><title>李白 VS 苏轼 · 月下对剑</title>
+<!-- 双人对打示例（约 9 秒）。空格暂停，← → 逐帧。渲染：node render.cjs duel.html --out duel.mp4 -->
+<body style="margin:0;background:#000;overflow:hidden">
+<script src="three.min.js"></script><script src="rig.js"></script><script src="motions.js"></script><script src="actor.js"></script><script src="stage.js"></script><script src="action.js"></script>
+<script>
+// 时间都是「动作时间」。先定交锋时刻，再倒推每段动作从第几帧起播，让命中帧正好落在那一刻：
+//   at = 交锋时刻 − (命中帧 − from) / 30 / speed
+const JUMP={t0:4.92,t1:6.02,h:1.55};
+ACTION.run({
+ end:7.5, env:"moon", ground:"water",
+ actors:[
+ {name:"李白",outfit:"robe",weapon:"sword",x:-2.6,z:.05,yaw:90,watch:1,
+  look:{ribbon:.72,gourd:1},
+  segs:[
+  {at:0,clip:"sword_idle"},
+  {at:1.0,clip:"sword_dash",to:24,warp:[{t:1.3,x:.80,z:.05},{t0:1.3,t:1.62,x:1.30,z:.05}]},      // 突进，1.317 命中
+  {at:1.72,clip:"sword_combo",from:30,to:58,warp:[{t:2.287,x:2.15,z:.05}]},                       // 旋身下劈，2.287 命中
+  {at:2.70,clip:"sword_block",to:14,warp:[{t:2.87,x:1.85,z:.05},{t0:2.87,t:3.12,x:1.55,z:.05}]},  // 架住，被压退
+  {at:3.42,clip:"flip_back",from:23,to:46,speed:1.05,blend:.12,warp:[{t:4.05,x:-.9,z:.05}]},      // 后空翻拉开
+  {at:4.12,clip:"sword_idle",blend:.25},
+  {at:4.62,clip:"leap",from:0,to:3,speed:.25,blend:.22},                                          // 蓄力
+  {at:4.98,clip:"sword_heavy",from:70,to:78.8,speed:.555,blend:.12,warp:[{t:5.45,x:-.12,z:.12}],jump:JUMP},
+  {at:5.60,clip:"leap",from:12,to:29,blend:.16,warp:[{t:6.0,x:2.5,z:.5}],jump:JUMP},
+  {at:5.99,clip:"leap_land",from:1,to:26,blend:.05},
+  {at:6.75,clip:"sword_idle",blend:.4}]},
+ {name:"苏轼",outfit:"robe",weapon:"brush",x:2.6,z:-.05,yaw:-90,watch:0,
+  look:{w:1.12,hem:.37,skirt:.78,sleeve:.40,cuff:.19,ribbon:.42,head:"hat",hair:0,beard:1,
+   cA:[.30,.115,.10],cB:[.14,.055,.07],cTrim:[.82,.60,.28],cPant:[.16,.10,.11],cSkin:[.86,.68,.57],cBoot:[.07,.06,.08],cHair:[.05,.05,.07]},
+  segs:[
+  {at:0,clip:"sword_idle"},
+  {at:1.12,clip:"sword_block",to:14,warp:[{t0:1.31,t:1.75,x:3.35,z:-.05}]},                       // 架住，退半步
+  {at:2.05,clip:"sword_block",from:1,to:14,blend:.1,warp:[{t0:2.28,t:2.55,x:3.6,z:-.05}]},
+  {at:2.60,clip:"sword_chop",from:5,to:20,warp:[{t:2.87,x:3.1,z:-.05}]},                          // 反击下劈，2.875
+  {at:3.10,clip:"sword_combo",from:1,to:30,blend:.12,warp:[{t:3.29,x:2.56,z:-.05},{t0:3.3,t:3.8,x:2.3,z:-.05}]}, // 上撩，3.29
+  {at:4.20,clip:"sword_idle",blend:.35},
+  {at:4.62,clip:"leap",from:0,to:3,speed:.25,blend:.22},
+  {at:4.98,clip:"sword_chop",from:6,to:14.2,speed:.515,blend:.12,warp:[{t:5.45,x:1.52,z:-.12}],jump:JUMP},
+  {at:5.60,clip:"leap",from:12,to:29,blend:.16,warp:[{t:6.0,x:-1.1,z:-.5}],jump:JUMP},
+  {at:5.99,clip:"leap_land",from:1,to:26,blend:.05},
+  {at:6.75,clip:"sword_idle",blend:.4}]}],
+ hits:[{t:1.317,a:0,b:1,stop:.11,pow:1},{t:2.287,a:0,b:1,stop:.13,pow:1.1},{t:2.875,a:1,b:0,stop:.13,pow:1.1},{t:3.29,a:1,b:0,stop:.10,pow:.9},{t:5.45,a:0,b:1,stop:.10,pow:1.8}],
+ slow:[[5.36,5.50,.15],[5.50,5.60,.45]],
+ splash:[{t:5.45,x:.7,a:1.6}],
+ shots:[
+ {at:0,   cam:c=>({p:[c.mix(-.35,0,c.k),.62,c.mix(9.4,8.5,c.k)],a:[0,1.55,0],f:32})},                 // 大远景：两人与月
+ {at:.62, cam:c=>({p:[-4.15+.12*c.k,1.42,1.05],a:[2.2,1.12,-.1],f:27})},                              // 过肩：看清对手
+ {at:1.04,cam:c=>({p:[c.mid+c.mix(.9,.2,c.k),.85,Math.max(4.5,3.1+.86*c.gap)],a:[c.mid+.15,1.08,0],f:36})}, // 侧面跟拍突进
+ {at:1.76,cam:c=>({p:[c.x(1)+1.55,1.05,2.75-.2*c.k],a:[c.mid-.05,1.12,0],f:40})},                     // 苏轼身后
+ {at:2.46,cam:c=>({p:[c.x(0)-1.5,1.35,2.7-.2*c.k],a:[c.mid+.05,1.12,0],f:40})},                       // 反打
+ {at:3.14,cam:c=>({p:[c.mid+.2,.75,Math.max(5,3.6+.62*c.gap)],a:[c.mid,1.18,0],f:36})},               // 全景：空翻
+ {at:4.12,cam:c=>({p:[c.x(0)-1.15,.42,2.35],a:[c.x(0)+1,.98,-.1],f:36})},                             // 低机位蓄力
+ {at:4.72,cam:c=>{const n=c.mix(-.30,.30,c.ss(0,1,c.k));return{p:[.7+Math.sin(n)*5.2,.55,Math.cos(n)*5.2],a:[.7,c.mix(1.45,2.05,c.ss(0,.35,c.k)),0],f:36}}}, // 仰拍环绕：月前对撞
+ {at:5.97,cam:c=>({p:[.7,c.mix(.8,1,c.k),c.mix(6.4,7.6,c.ss(0,1,c.k))],a:[.7,1.35,0],f:34})}],        // 拉开收势
+});
+</script></body>

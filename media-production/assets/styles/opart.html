@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>风格：线条错视</title>
+<!-- 配方、适用场合和禁忌见 references/styles.md 的「线条错视」。文案是虚构示例，换成用户给的内容。 -->
+<style>*{box-sizing:border-box;margin:0}body{background:#8a8d91;padding:40px}[data-image]{position:relative;overflow:hidden;width:1080px;height:1440px}svg{display:block;width:1080px;height:1440px}</style>
+<section data-image="opart">
+<svg viewBox="0 0 1080 1440" style="background:#f4f4f1"><g id="l" fill="none" stroke="#111" stroke-width="9"></g><text x="60" y="1352" font-family="PingFang SC" font-weight="800" font-size="76" fill="#111">看得见的声音</text><text x="1020" y="1352" text-anchor="end" font-family="PingFang SC" font-weight="600" font-size="34" fill="#111">声音装置展　5.18</text></svg>
+</section>
+<script>// 先把字画到画布上模糊，当成高度图；每条横线按高度向上鼓，字就从线里浮出来
+const q=document.createElement("canvas");q.width=1080;q.height=1260;const g=q.getContext("2d",{willReadFrequently:true});g.filter="blur(9px)";g.font='900 960px "PingFang SC"';g.textAlign="center";g.fillText("声",540,980);const D=g.getImageData(0,0,1080,1260).data;let h="";for(let y=70;y<1230;y+=20){let d="";for(let x=0;x<=1080;x+=4){const a=D[(y*1080+Math.min(x,1079))*4+3]/255;d+=(x?"L":"M")+x+" "+(y-a*30).toFixed(1)}h+=`<path d="${d}"/>`}l.innerHTML=h</script>
+</html>

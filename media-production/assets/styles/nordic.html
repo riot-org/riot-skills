@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>风格：北欧扁平</title>
+<!-- 配方、适用场合和禁忌见 references/styles.md 的「北欧扁平」。文案是虚构示例，换成用户给的内容。 -->
+<style>*{box-sizing:border-box;margin:0}body{background:#8a8d91;padding:40px}[data-image]{position:relative;overflow:hidden;width:1080px;height:1440px}svg{display:block;width:1080px;height:1440px}</style>
+<section data-image="nordic">
+<svg viewBox="0 0 1080 1440" style="background:#e4ddd3"><path d="M0 980H1080V1440H0Z" fill="#c96f4a"/><circle cx="760" cy="430" r="210" fill="#f0c9a4"/><g id="p"></g><path d="M400 760H680C760 860 730 1090 640 1130H440C350 1090 320 860 400 760Z" fill="#2f4a4d"/><path d="M400 760H680Q700 786 706 812H374Q380 786 400 760Z" fill="#e9b44c"/><path d="M800 1010H930Q930 1130 866 1130 800 1130 800 1010Z" fill="#e4ddd3"/><path d="M926 1030q50 0 40 40t-56 30" fill="none" stroke="#e4ddd3" stroke-width="16"/><ellipse cx="190" cy="1106" rx="86" ry="42" fill="#e9b44c"/><path d="M190 1066q0-24 18-34" stroke="#2f4a4d" stroke-width="9" fill="none"/>
+<text x="72" y="1290" font-family="PingFang SC" font-weight="600" font-size="104" fill="#f6efe6">慢慢吃早饭</text><text x="76" y="1366" font-family="PingFang SC" font-size="38" fill="#f6dccb">周末九点半，窗边的位子留给你</text></svg>
+</section>
+<script>const stem=(x,y,a,n,c,s)=>{let h=`<g transform="translate(${x} ${y}) rotate(${a}) scale(${s})"><path d="M0 0V-${n*84+40}" stroke="${c}" stroke-width="9"/>`;for(let i=0;i<n;i++){const Y=-60-i*84,k=1-.07*i;h+=[1,-1].map(d=>`<path transform="translate(0 ${Y}) scale(${d*k} ${k})" d="M0 0C30-70 110-90 150-70 130-10 60 20 0 0Z" fill="${c}"/>`).join("")}return h+`<path d="M0-${n*84}q-34-60 0-120 34 60 0 120Z" fill="${c}"/></g>`};p.innerHTML=stem(560,780,20,5,"#7d9a83",1)+stem(520,780,-24,5,"#2f4a4d",.95)+stem(540,790,-2,6,"#4d7266",1.02)</script>
+</html>

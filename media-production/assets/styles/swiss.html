@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>风格：瑞士网格</title>
+<!-- 配方、适用场合和禁忌见 references/styles.md 的「瑞士网格」。文案是虚构示例，换成用户给的内容。 -->
+<style>*{box-sizing:border-box;margin:0}body{background:#8a8d91;padding:40px}[data-image]{position:relative;overflow:hidden;width:1080px;height:1440px}svg{display:block;width:1080px;height:1440px}</style>
+<section data-image="swiss">
+<svg viewBox="0 0 1080 1440" style="background:#fff"><g id="arcs" fill="none"></g>
+<g font-family="Helvetica Neue,PingFang SC" fill="#111"><text x="72" y="1010" font-size="104" font-weight="700" letter-spacing="-3">弦乐四重奏</text>
+<g font-size="30" font-weight="500"><text x="72" y="1130">11 月 7 日</text><text x="72" y="1172">星期六 19:30</text><text x="384" y="1130">巴托克 第四</text><text x="384" y="1172">肖斯塔科维奇 第八</text><text x="696" y="1130">城南音乐厅</text><text x="696" y="1172">小厅，不设迟到席</text></g><text x="72" y="1368" font-size="30" font-weight="700" fill="#e30613">120 / 80 元</text></g></svg>
+</section>
+<script>// 弧线：半径和线宽都按 2 的倍数递增，节奏来自比例，不是随手画的
+let h="";[[96,24,20,150],[144,24,200,330],[216,48,-30,95],[336,96,110,262],[552,192,-62,58],[552,192,150,212]].forEach(([r,w,a,b],i)=>{const P=(d)=>[690+r*Math.cos(d*Math.PI/180),420+r*Math.sin(d*Math.PI/180)];h+=`<path d="M${P(a)}A${r} ${r} 0 ${b-a>180?1:0} 1 ${P(b)}" stroke="${i==3?"#e30613":"#111"}" stroke-width="${w}"/>`});arcs.innerHTML=h</script>
+</html>

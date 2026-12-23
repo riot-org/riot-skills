@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>风格：水墨留白</title>
+<!-- 配方、适用场合和禁忌见 references/styles.md 的「水墨留白」。文案是虚构示例，换成用户给的内容。 -->
+<style>*{box-sizing:border-box;margin:0}body{background:#8a8d91;padding:40px}[data-image]{position:relative;overflow:hidden;width:1080px;height:1440px}svg{display:block;width:1080px;height:1440px}</style>
+<section data-image="ink">
+<svg viewBox="0 0 1080 1440" style="background:#eceae4"><defs><filter id="w" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".012 .03" numOctaves="4" seed="8" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="46"/><feGaussianBlur stdDeviation="1.6"/></filter><filter id="s" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="16"/></filter><filter id="d" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .2 0 0 0 0 .2 0 0 0 0 .2 0 0 0 .16 -.04"/></filter></defs><g id="m"></g>
+<path d="M150 1236q70 22 150 0l-16 22q-60 14-118 0Z" fill="#1c1d1f"/><path d="M226 1236v-40M212 1200q16-14 32 2" stroke="#1c1d1f" stroke-width="7" fill="none"/><path d="M150 1284q60 6 130 0M200 1300q40 4 90 0" stroke="#1c1d1f" opacity=".3" stroke-width="2" fill="none"/>
+<g font-family="Kaiti SC" font-weight="700" font-size="92" fill="#1c1d1f" text-anchor="middle"><text x="916" y="190">空</text><text x="916" y="298">山</text><text x="916" y="406">新</text><text x="916" y="514">雨</text><text x="916" y="622">后</text></g><rect x="884" y="668" width="64" height="64" rx="7" fill="#b3261e"/><text x="916" y="710" text-anchor="middle" font-size="29" font-family="Libian SC" fill="#eceae4">山居</text><rect width="1080" height="1440" filter="url(#d)" opacity=".5"/></svg>
+</section>
+<script>// 远淡近浓；每座山顶部实、底部化进雾里
+const M=[[760,.2,150,300,3],[880,.34,210,720,7],[1000,.62,260,330,12],[1120,.95,150,860,21]];m.innerHTML=M.map(([y,o,a,c,s],i)=>{let d=`M-80 ${y+400}`;for(let x=-80;x<=1160;x+=20){const g=Math.exp(-(((x-c)/210)**2)),g2=.55*Math.exp(-(((x-c-330)/160)**2)),g3=.4*Math.exp(-(((x-c+300)/150)**2));d+=`L${x} ${(y-a*(g+g2+g3)-14*Math.sin(x*.021+s)-8*Math.sin(x*.06*s)).toFixed(1)}`}return`<linearGradient id="g${i}" x1="0" y1="${y-a}" x2="0" y2="${y+90}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1c1f22" stop-opacity="${o}"/><stop offset=".55" stop-color="#2a3034" stop-opacity="${o*.45}"/><stop offset="1" stop-color="#2a3034" stop-opacity="0"/></linearGradient><path d="${d}L1160 ${y+400}Z" fill="url(#g${i})" filter="url(#w)"/>`}).join("")</script>
+</html>

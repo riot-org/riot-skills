@@ -1,0 +1,14 @@
+{
+  "_comment": "音效排布示例，12 秒。node sfx.cjs mix sound.json sound.wav。t 是观众听到重点的时刻。",
+  "duration": 12,
+  "items": [
+    { "t": 0, "sfx": "room", "dur": 12 },
+    { "t": 1.0, "sfx": "tap" },
+    { "t": 2.5, "sfx": "whoosh" },
+    { "t": 5.0, "sfx": "riser" },
+    { "t": 5.0, "sfx": "impact" },
+    { "t": 7.5, "sfx": "click" },
+    { "t": 7.9, "sfx": "success" },
+    { "t": 10.0, "sfx": "sparkle", "db": -12 }
+  ]
+}

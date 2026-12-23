@@ -1,0 +1,7 @@
+{
+  "_comment": "片头、播客开场短音乐，6 秒。前 2 小节起势，第 3 小节落到长和弦。Logo 或节目名落在 t=4。",
+  "duration": 6.4, "genre": "uplift", "seed": 4, "bar": 2.0, "anchor": 0,
+  "progression": ["F", "G", "C"], "endChord": "Cadd9",
+  "sections": [{ "from": 0, "to": 4, "style": "groove" }, { "from": 4, "to": 6.4, "style": "outro" }],
+  "hits": [{ "type": "riser", "from": 2, "to": 4, "gain": 0.5 }, { "t": 4, "type": "impact", "gain": 0.5 }, { "t": 4, "type": "chime", "gain": 0.7 }]
+}

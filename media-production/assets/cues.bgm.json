@@ -1,0 +1,13 @@
+{
+  "_comment": "独立背景音乐，约 67 秒（28 小节）。没有画面要对，按音乐自己的起落写。换 genre、seed 出不同版本。",
+  "duration": 67.2, "genre": "lofi", "seed": 2, "bar": 2.4, "anchor": 0,
+  "progression": ["Fmaj7", "Em7", "Am7", "C"], "endChord": "Fmaj7",
+  "sections": [
+    { "from": 0, "to": 9.6, "style": "intro" },
+    { "from": 9.6, "to": 28.8, "style": "groove" },
+    { "from": 28.8, "to": 38.4, "style": "calm" },
+    { "from": 38.4, "to": 57.6, "style": "drop" },
+    { "from": 57.6, "to": 67.2, "style": "outro" }
+  ],
+  "hits": [{ "t": 38.4, "type": "crash", "gain": 0.4 }]
+}

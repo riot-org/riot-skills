@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>风格：包豪斯</title>
+<!-- 配方、适用场合和禁忌见 references/styles.md 的「包豪斯」。文案是虚构示例，换成用户给的内容。 -->
+<style>*{box-sizing:border-box;margin:0}body{background:#8a8d91;padding:40px}[data-image]{position:relative;overflow:hidden;width:1080px;height:1440px}svg{display:block;width:1080px;height:1440px}</style>
+<section data-image="bauhaus">
+<svg viewBox="0 0 1080 1440" style="background:#efe9dc"><g id="t"></g><g font-family="Futura,PingFang SC" fill="#161616"><text x="48" y="1292" font-size="128" font-weight="700" letter-spacing="-2">椅子十二把</text><text x="52" y="1372" font-size="34">家具与形体展　3 月 1 日起</text></g></svg>
+</section>
+<script>const S=270,R="#d8321f",B="#1f4aa0",Y="#f2b51d",K="#161616",C="#efe9dc";const q=(x,y,k,f)=>{const c=[[0,0],[S,0],[S,S],[0,S]][k];return`<path d="M${x+c[0]} ${y+c[1]}L${x+(k==1||k==2?0:S)} ${y+c[1]}A${S} ${S} 0 0 ${k%2?0:1} ${x+c[0]} ${y+(k<2?S:0)}Z" fill="${f}"/>`},sq=(x,y,f)=>`<rect x="${x}" y="${y}" width="${S+1}" height="${S+1}" fill="${f}"/>`,ci=(x,y,f,r=S/2)=>`<circle cx="${x+S/2}" cy="${y+S/2}" r="${r}" fill="${f}"/>`,st=(x,y,f)=>[0,1,2,3].map(i=>`<rect x="${x}" y="${y+i*S/4}" width="${S}" height="${S/8}" fill="${f}"/>`).join("");
+t.innerHTML=sq(0,0,Y)+q(0,0,0,K)+sq(S,0,C)+ci(S,0,R)+sq(2*S,0,B)+sq(3*S,0,B)+q(3*S,0,3,C)+sq(0,S,C)+st(0,S,K)+sq(S,S,R)+q(S,S,2,Y)+q(2*S,S,3,Y)+sq(3*S,S,K)+ci(3*S,S,C,60)+sq(0,2*S,B)+q(0,2*S,1,C)+sq(S,2*S,K)+sq(2*S,2*S,R)+ci(2*S,2*S,K,S/2)+q(3*S,2*S,0,B)+sq(0,3*S,R)+q(S,3*S,0,B)+sq(2*S,3*S,Y)+q(2*S,3*S,3,K)+st(3*S,3*S,R)</script>
+</html>

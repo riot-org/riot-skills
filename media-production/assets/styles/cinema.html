@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>风格：电影海报</title>
+<!-- 配方、适用场合和禁忌见 references/styles.md 的「电影海报」。文案是虚构示例，换成用户给的内容。 -->
+<style>*{box-sizing:border-box;margin:0}body{background:#8a8d91;padding:40px}[data-image]{position:relative;overflow:hidden;width:1080px;height:1440px}svg{display:block;width:1080px;height:1440px}</style>
+<section data-image="cinema">
+<svg viewBox="0 0 1080 1440" style="background:#0c1a20"><defs><linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a151b"/><stop offset=".42" stop-color="#1f3d47"/><stop offset=".6" stop-color="#6f8a86"/><stop offset=".66" stop-color="#c99b6b"/></linearGradient><radialGradient id="h"><stop offset="0" stop-color="#fff3cf"/><stop offset=".12" stop-color="#ffd98c" stop-opacity=".75"/><stop offset="1" stop-color="#ffb85a" stop-opacity="0"/></radialGradient><filter id="b"><feGaussianBlur stdDeviation="14"/></filter><filter id="n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" seed="2"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 -.2"/></filter></defs><rect width="1080" height="1440" fill="url(#k)"/><g id="r"></g>
+<path d="M508 1010C520 1100 380 1180 330 1440H900C760 1220 560 1120 516 1010Z" fill="#15191a"/><path d="M514 1024C530 1110 560 1200 612 1440" stroke="#d8b98a" stroke-width="5" stroke-dasharray="34 40" fill="none" opacity=".5"/><ellipse cx="512" cy="1032" rx="250" ry="90" fill="url(#h)" opacity=".7"/><circle cx="498" cy="1012" r="42" fill="url(#h)"/><circle cx="528" cy="1012" r="42" fill="url(#h)"/>
+<rect width="1080" height="1440" filter="url(#n)" opacity=".13"/><text x="540" y="300" text-anchor="middle" font-family="Songti SC" font-weight="300" font-size="128" letter-spacing="96" dx="48" fill="#f1e6d3">归途</text><text x="540" y="372" text-anchor="middle" font-family="Songti SC" font-size="32" letter-spacing="6" fill="#b9c4bd">他把车开进了没有信号的那段路</text><text x="72" y="1370" font-family="Songti SC" font-size="30" letter-spacing="10" fill="#d8c9ae">十二月五日</text></svg>
+</section>
+<script>r.innerHTML=[[930,"#38555a",60,2],[975,"#223b42",74,5],[1030,"#12242a",60,9],[1120,"#0a1417",70,14]].map(([y,f,a,s],i)=>{let d="M0 1440";for(let x=0;x<=1080;x+=8){const v=Math.abs(x-512)/568;d+=`L${x} ${(y-a*v*1.7-a*.3*Math.sin(x*.009*s**.5+s)-(i>1?Math.abs(Math.sin(x*.19+s)*Math.sin(x*.07*s))*34*v:0)).toFixed(1)}`}return`<path d="${d}L1080 1440Z" fill="${f}"/><rect y="${y-10}" width="1080" height="70" fill="#a9b3a6" opacity="${.12-.025*i}" filter="url(#b)"/>`}).join("")</script>
+</html>

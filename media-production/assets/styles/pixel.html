@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>风格：像素</title>
+<!-- 配方、适用场合和禁忌见 references/styles.md 的「像素」。文案是虚构示例，换成用户给的内容。 -->
+<style>*{box-sizing:border-box;margin:0}body{background:#8a8d91;padding:40px}[data-image]{position:relative;overflow:hidden;width:1080px;height:1440px}svg{display:block;width:1080px;height:1440px}</style>
+<section data-image="pixel">
+<canvas id="v" width="180" height="240" style="width:1080px;height:1440px;image-rendering:pixelated;display:block"></canvas>
+</section>
+<script>// 全部画在 180×240 的小画布上再放大 6 倍；颜色只用这 8 个
+const x=v.getContext("2d"),P=["#1a1c3a","#33376b","#5b5fa8","#f6d66b","#ef7d57","#f4f4f4","#38b764","#257179"],r=(c,a,b,w,h)=>{x.fillStyle=P[c];x.fillRect(a,b,w,h)};let z=7;const R=()=>(z=z*48271%2147483647)/2147483647;
+r(0,0,0,180,240);r(1,0,70,180,170);for(let i=0;i<180;i+=2)for(let j=62;j<78;j+=2)if((i+j)/2%2==0)r(j<70?1:0,i,j,2,2);for(let i=0;i<60;i++)r(R()>.8?3:5,R()*180|0,R()*100|0,1,1);
+for(let j=-17;j<=17;j++){const w=Math.sqrt(300-j*j)|0;r(3,136-w,34+j,w*2,1)}[[128,28,6],[142,38,4],[134,44,3]].forEach(([a,b,s])=>r(4,a,b,s,s-1));
+const hill=(c,y,a,f,p)=>{for(let i=0;i<180;i+=2)r(c,i,y-a*Math.abs(Math.sin(i*f+p))&~1,2,240)};hill(2,150,46,.021,.6);hill(7,178,26,.034,2);r(6,0,186,180,54);for(let i=0;i<180;i+=4)r(7,i+(R()*3|0),188+(R()*48|0),3,1);
+r(0,60,158,44,30);r(4,62,160,40,26);for(let i=0;i<14;i++)r(0,56+i*2,158-i,52-i*4+(i?0:0),1);r(0,78,168,10,20);r(3,66,166,8,8);r(3,92,166,8,8);r(0,69,166,1,8);r(0,95,166,1,8);r(0,90,142,6,12);[[91,136,4],[95,130,5],[100,122,6]].forEach(([a,b,s])=>r(5,a,b,s,s-1));
+r(5,128,184,10,8);r(5,136,180,6,6);r(0,140,182,1,1);r(5,129,192,2,3);r(5,135,192,2,3);
+const T=(s,px,a,b,c,w=900)=>{const q=document.createElement("canvas");q.width=180;q.height=60;const g=q.getContext("2d",{willReadFrequently:true});g.font=`${w} ${px}px "PingFang SC"`;g.textBaseline="top";g.fillText(s,2,4);const d=g.getImageData(0,0,180,60).data;for(let j=0;j<60;j++)for(let i=0;i<180;i++)if(d[(j*180+i)*4+3]>120)r(c,a+i,b+j,1,1)};
+T("晚安村",40,10,64,0);T("晚安村",40,8,62,5);r(0,8,208,164,24);r(5,8,208,164,1);r(5,8,231,164,1);r(5,8,208,1,24);r(5,171,208,1,24);T("按 A 键睡觉",18,14,207,5,500);r(3,152,218,4,4)</script>
+</html>

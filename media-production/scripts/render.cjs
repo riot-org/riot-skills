@@ -8,22 +8,14 @@
 //   node render.cjs <video.html> --stills 2,9,20     只截这几秒到 <html 所在目录>/stills/
 //   node render.cjs <video.html> --frames dir/       输出 PNG 序列（页面背景透明时保留透明通道）
 //   node render.cjs <video.html> --check             每个场景的静止帧 + 每个转场 5 帧，拼成 check.png（需用 M.timeline）
-//   加 --draft                                    只对 3D 场景（rt.js）有效：半分辨率、低采样，快速看效果
+//   node render.cjs <video.html> --info info.json   人物动作场景：导出交锋、脚步时刻
+//   加 --draft                                    3D 场景（rt.js）半分辨率低采样；人物动作场景减少运动模糊采样
 //   node render.cjs <video.html> --timeline          打印场景、转场的时间点（写配乐和字幕时用）
 const path = require("path");
 const fs = require("fs");
-const os = require("os");
 const { spawn, spawnSync } = require("child_process");
 
-const DEPS = process.env.VIDEO_DEPS || path.join(os.homedir(), ".cache", "video-production");
-const need = (name) => {
-  try {
-    return require(path.join(DEPS, "node_modules", name));
-  } catch {
-    console.error(`缺少 ${name}，先运行 ${path.join(__dirname, "setup.sh")}`);
-    process.exit(1);
-  }
-};
+const { need, findChrome, findFfmpeg } = require("./env.cjs");
 const puppeteer = need("puppeteer-core");
 
 const args = process.argv.slice(2);
@@ -32,45 +24,17 @@ const opt = (name, def) => {
   return i > -1 ? args[i + 1] : def;
 };
 // 只有这些选项后面跟值；--check、--timeline 不带值，写在文件名前后都行
-const VALUED = ["--out", "--fps", "--audio", "--stills", "--frames"];
+const VALUED = ["--info", "--out", "--fps", "--audio", "--stills", "--frames"];
 const htmlArg = args.find((a, i) => !a.startsWith("--") && !VALUED.includes(args[i - 1]));
 const html = path.resolve(htmlArg || "");
 if (!htmlArg || !fs.existsSync(html)) {
-  console.error("用法：node render.cjs <video.html> [--out x.mp4] [--fps 30] [--audio x.wav] [--stills 1,2,3] [--frames dir] [--check] [--timeline] [--draft]");
+  console.error("用法：node render.cjs <video.html> [--out x.mp4] [--fps 30] [--audio x.wav] [--stills 1,2,3] [--frames dir] [--check] [--timeline] [--info x.json] [--draft]");
   process.exit(1);
 }
 const FPS = Number(opt("--fps", 30));
 const out = path.resolve(opt("--out", path.join(path.dirname(html), "out.mp4")));
 const audio = opt("--audio");
 const framesDir = opt("--frames");
-
-function findChrome() {
-  // 优先 Google Chrome：Chromium 不带 H.264 解码，页面里的 mp4 会放不出来
-  const candidates = [
-    process.env.CHROME_PATH,
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-    "/Applications/Chromium.app/Contents/MacOS/Chromium",
-    "/usr/bin/google-chrome",
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser",
-    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-  ];
-  const hit = candidates.find((p) => p && fs.existsSync(p));
-  if (!hit) throw new Error("找不到 Chrome，设置 CHROME_PATH");
-  return hit;
-}
-function findFfmpeg() {
-  if (process.env.FFMPEG_PATH) return process.env.FFMPEG_PATH;
-  if (spawnSync("ffmpeg", ["-version"]).status === 0) return "ffmpeg";
-  const dir = path.join(DEPS, "node_modules", "@ffmpeg-installer");
-  for (const sub of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
-    const bin = path.join(dir, sub, "ffmpeg");
-    if (fs.existsSync(bin)) return bin;
-  }
-  throw new Error("找不到 ffmpeg，先运行 setup.sh");
-}
 
 (async () => {
   const browser = await puppeteer.launch({
@@ -89,6 +53,17 @@ function findFfmpeg() {
   const seek = (t) => page.evaluate((t) => window.__seek(t), t);
 
   const tlInfo = await page.evaluate(() => window.__timeline || null);
+
+  // --info：导出人物动作场景（action.js）的交锋、挥击、脚步时刻，给 action-sfx.cjs 配音效
+  if (args.includes("--info")) {
+    const info = await page.evaluate(() => window.__info || null);
+    if (!info) throw new Error("页面没有 window.__info，只有人物动作场景（action.js）才有");
+    fs.writeFileSync(path.resolve(opt("--info")), JSON.stringify(info));
+    console.log(`时长 ${info.dur.toFixed(2)}s，镜头切点 ${info.shots.join(" / ")}`);
+    for (const h of info.hits) console.log(`  交锋 ${h.u.toFixed(2)}s  ${h.kind}  接触误差 ${h.left} 米`);
+    await browser.close();
+    return;
+  }
 
   // --timeline：打印场景和转场的时间点（写配乐 cues、字幕时间时用）
   if (args.includes("--timeline")) {

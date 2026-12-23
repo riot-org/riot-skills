@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>单人日常示例</title>
+<!-- 单人示例（约 8 秒）：走来 → 停下示意 → 说话。换动作只改 clip -->
+<body style="margin:0;background:#000;overflow:hidden">
+<script src="three.min.js"></script><script src="rig.js"></script><script src="motions.js"></script><script src="actor.js"></script><script src="stage.js"></script><script src="action.js"></script>
+<script>
+ACTION.run({
+ end:8, env:"studio", ground:"floor",
+ actors:[{name:"讲解员",outfit:"plain",x:-3.2,z:0,yaw:90,look:{cA:[.88,.42,.26],cTrim:[.62,.26,.18]},segs:[
+  {at:0,clip:"walk",move:true},                 // move:true 按步速前进，脚不打滑
+  {at:2.9,clip:"idle",yaw:15,blend:.45},        // 停下，转身面向镜头
+  {at:3.6,clip:"nod_yes",yaw:15,blend:.3},
+  {at:5.6,clip:"idle_talk",yaw:15,blend:.35}]}],
+ shots:[
+ {at:0,  cam:c=>({p:[c.x(0)+1.2,1.15,5.2],a:[c.x(0)+.35,.95,0],f:32})},
+ {at:3.2,cam:c=>({p:[c.x(0)+.5,1.35,c.mix(3.3,2.9,c.k)],a:[c.x(0)+.1,1.22,0],f:32})}],
+});
+</script></body>

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>风格：古典星图</title>
+<!-- 配方、适用场合和禁忌见 references/styles.md 的「古典星图」。文案是虚构示例，换成用户给的内容。 -->
+<style>*{box-sizing:border-box;margin:0}body{background:#8a8d91;padding:40px}[data-image]{position:relative;overflow:hidden;width:1080px;height:1440px}svg{display:block;width:1080px;height:1440px}</style>
+<section data-image="starchart">
+<svg viewBox="0 0 1080 1440" style="background:#0d1b3d"><g id="k"></g><g fill="#e9d9a6" font-family="STFangsong"><text x="540" y="1246" text-anchor="middle" font-size="100" letter-spacing="24" dx="12">冬夜星图</text><text x="540" y="1322" text-anchor="middle" font-size="36" letter-spacing="4">北纬 40 度，十二月下旬，晚九时</text></g><rect x="36" y="36" width="1008" height="1368" fill="none" stroke="#e9d9a6" stroke-width="2"/><rect x="48" y="48" width="984" height="1344" fill="none" stroke="#e9d9a6" stroke-width="6"/></svg>
+</section>
+<script>let z=11;const R=()=>(z=z*48271%2147483647)/2147483647,X=540,Y=600,G="#e9d9a6";let h=`<circle cx="${X}" cy="${Y}" r="446" fill="#0a1531" stroke="${G}" stroke-width="5"/><circle cx="${X}" cy="${Y}" r="420" fill="none" stroke="${G}" stroke-width="1.5"/>`;
+for(let i=0;i<180;i++){const a=i*2*Math.PI/180,r=i%15?(i%5?430:426):420;h+=`<path d="M${X+r*Math.cos(a)} ${Y+r*Math.sin(a)}L${X+446*Math.cos(a)} ${Y+446*Math.sin(a)}" stroke="${G}" stroke-width="${i%15?1.2:3}"/>`}
+for(const r of[105,210,315])h+=`<circle cx="${X}" cy="${Y}" r="${r}" fill="none" stroke="${G}" opacity=".35"/>`;for(let i=0;i<12;i++){const a=i*Math.PI/6;h+=`<path d="M${X+30*Math.cos(a)} ${Y+30*Math.sin(a)}L${X+420*Math.cos(a)} ${Y+420*Math.sin(a)}" stroke="${G}" opacity=".22"/>`}
+for(let i=0;i<520;i++){const a=R()*6.283,r=415*Math.sqrt(R());h+=`<circle cx="${(X+r*Math.cos(a)).toFixed(1)}" cy="${(Y+r*Math.sin(a)).toFixed(1)}" r="${(.7+2.1*R()**5).toFixed(2)}" fill="#fff" opacity="${(.35+.6*R()).toFixed(2)}"/>`}
+const C=[["猎户",[[560,800,7],[640,790,6],[600,866,4],[616,872,5],[632,878,4],[590,946,5],[676,936,8]],[[0,2],[2,3],[3,4],[4,1],[2,5],[4,6],[5,6],[0,1]],700,860],["金牛",[[420,740,7],[380,716,4],[350,694,4],[300,630,5],[330,760,4],[250,716,4]],[[0,1],[1,2],[2,3],[0,4],[4,5]],220,790],["双子",[[740,640,6],[786,662,6],[700,716,4],[748,738,4],[664,760,4]],[[0,2],[2,4],[1,3],[0,1]],820,720],["仙后",[[380,370,5],[430,330,4],[470,380,5],[520,350,4],[550,400,5]],[[0,1],[1,2],[2,3],[3,4]],440,300],["大熊",[[700,330,5],[760,350,5],[748,410,4],[690,396,4],[640,376,5],[600,430,4],[640,480,4]].map(([a,b,c])=>[a+60,b,c]),[[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6]],800,470]];
+C.forEach(([n,s,e,x,y])=>{h+=e.map(([a,b])=>`<path d="M${s[a][0]} ${s[a][1]}L${s[b][0]} ${s[b][1]}" stroke="${G}" stroke-width="2.5"/>`).join("")+s.map(([a,b,r])=>`<circle cx="${a}" cy="${b}" r="${r}" fill="#fff"/>`).join("")+`<text x="${x}" y="${y}" font-family="STFangsong" font-size="34" fill="${G}">${n}</text>`});k.innerHTML=h</script>
+</html>
