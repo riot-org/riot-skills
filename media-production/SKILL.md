@@ -25,7 +25,7 @@ description: 用代码制作图片、音频和视频。图片：海报、封面�
 - **用户说过的喜好优先**：项目目录里有 `偏好.md` 就先读。
 - **先给用户看小样再做全套**：图片 2 个方向，音乐 2 个版本，视频先看分镜或定稿画面。
 - **自己先检查再交付**：图片和画面用 Read 打开看；声音你听不到，只能测数据，要如实说。
-- **做不了的直说**：照片级真人、动物、街景，人声演唱，抠图修复。会话里有别的生图、生视频工具时，可以用它出素材，再回来排版、剪辑、配乐。
+- **先动手，不要先说做不了**：软件能画的，代码就能算，差别只在复杂度。库里没有的，按 `references/hard.md` 拆开做；做出一版、看过图，再告诉用户现在像到什么程度、下一步怎么更像。不要没试就让用户换工具，也不要把风格化的结果说成照片级。
 - 第一次用先运行 `bash "${SKILL_DIR}/scripts/setup.sh"`。
 
 ## 文件
@@ -49,8 +49,10 @@ description: 用代码制作图片、音频和视频。图片：海报、封面�
 | `references/materials.md`、`materials.jpg`、`materials2.jpg` | 72 种物理材质的色板、用法和自定义方法 | 做 3D 近景、产品时**必读** |
 | `references/lighting.md`、`lighting.jpg` | 12 套布光的色板、光影叙事、聚光、窗光、光束 | 做 3D 近景、产品时**必读** |
 | `references/world.md`、`world.jpg` | 天空、云、星空、极光、8 种地形、海、雾、雨雪 | 做户外风景，或把产品放到户外时**必读** |
+| `references/places.md`、`places.jpg` | 实景：城市、街道、古塔、公路、河流、瀑布、卷浪、龙卷风、近景大树、奔马、飞鸟，以及怎么自己写新场景 | 画面里有建筑、道路、流水、树、动物时**必读** |
+| `references/hard.md` | **复杂的东西怎么拆**：真人、动物、布料、流体、烟火、演唱、抠图等，每样给出做法 | 库里没有现成的时**必读**，不要直接说做不了 |
 | `references/raytracing.md` | 光线追踪原理、降噪、提速、自定义形状、排错 | 要写库里没有的效果或画面出错时 |
-| `assets/3d/` | `rt.js` 引擎，`materials.js`、`lights.js`、`world.js` 三个库，`scene3d.html`（近景）和 `landscape.html`（户外）起步模板，三个色板页面，`splash.html` 玻璃球落水示例 | 走 3D 路线时 |
+| `assets/3d/` | `rt.js` 引擎，`materials.js`、`lights.js`、`world.js`、`places.js` 四个库，`scene3d.html`（近景）、`landscape.html`（大场景）、`place.html`（实景）起步模板，四个色板页面，`splash.html` 玻璃球落水示例 | 走 3D 路线时 |
 | `references/action.md`、`motions.jpg` | 人物动作与对打：82 段动作总览、编排、打击感、镜头、造型、检查 | 画面里有人物动作时**必读** |
 | `assets/action/` | 人物动作引擎、动作库，`duel.html`（双人对打）和 `solo.html`（单人）起步模板，`motions.html` 动作总览页 | 走人物动作路线时 |
 | `scripts/action-sfx.cjs` | 按画面里的交锋、挥击、脚步自动生成对齐的音效 | 走人物动作路线时 |

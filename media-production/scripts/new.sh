@@ -31,11 +31,11 @@ case "${2:-}" in
     exit 0 ;;
 esac
 if [ "${2:-}" = "--3d" ]; then
-  for f in rt.js materials.js lights.js world.js scene3d.html landscape.html materials.html lighting.html world.html splash.html; do
+  for f in rt.js materials.js lights.js world.js places.js scene3d.html landscape.html place.html materials.html lighting.html world.html places.html splash.html; do
     if [ -e "$DIR/$f" ]; then echo "已存在，跳过：$DIR/$f"; else cp "$SKILL/assets/3d/$f" "$DIR/$f"; echo "创建：$DIR/$f"; fi
   done
   echo
-  echo "下一步：近景、产品改 scene3d.html，户外风景改 landscape.html，然后看草稿静帧："
+  echo "下一步：近景、产品改 scene3d.html，户外风景改 landscape.html，城市、街道、河流、瀑布、动物改 place.html，然后看草稿静帧："
   echo "  node \"$SKILL/scripts/render.cjs\" \"$DIR/scene3d.html\" --draft --stills 0.5,3,5.5"
   exit 0
 fi

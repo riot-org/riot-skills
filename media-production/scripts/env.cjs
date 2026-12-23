@@ -30,4 +30,15 @@ function findFfmpeg() {
   const hit = all.find((x) => spawnSync(x, ["-version"]).status === 0);
   return hit || die(process.env.FFMPEG_PATH ? `FFMPEG_PATH 指向的 ffmpeg 用不了：${process.env.FFMPEG_PATH}` : `找不到 ffmpeg，${SETUP}`);
 }
-module.exports = { DEPS, need, findChrome, findFfmpeg };
+// 关闭浏览器偶尔会卡住不返回：最多等 5 秒，还没关掉就结束自己启动的这个进程
+async function closeBrowser(browser) {
+  let timer;
+  const late = new Promise((r) => { timer = setTimeout(r, 5000, true); });
+  const stuck = await Promise.race([browser.close().then(() => false, () => true), late]);
+  clearTimeout(timer);
+  if (!stuck) return;
+  const p = browser.process();
+  if (p) { p.kill("SIGKILL"); p.unref(); }
+  browser.disconnect();
+}
+module.exports = { DEPS, need, findChrome, findFfmpeg, closeBrowser };

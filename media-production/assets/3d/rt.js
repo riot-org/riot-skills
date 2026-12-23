@@ -17,7 +17,7 @@
  *   bands: 6,            每次采样分几条画。报 WebGL 出错、画面变黑时加大到 12–24
  *   glsl: "...",         必须定义 vec3 radiance(vec3 ro, vec3 rd)；可用下面 LIB 里的函数
  *   setup(rt) {},        可选：建贴图、额外的 pass
- *   frame(t, rt) { return { cam: [x,y,z], tgt: [x,y,z], uniforms: {...} } },
+ *   frame(t, rt) { return { cam: [x,y,z], tgt: [x,y,z], uniforms: {...} } },   可再返回 glsl，中途换场景（会缓存）
  * })
  * uniforms 的值：数字 → float；[a,b] / [a,b,c] / [a,b,c,d] → vec2/3/4；{int: n}；{tex: 贴图}；{vec4s: Float32Array} → vec4 数组
  * frame 必须只由 t 决定（不能用 Math.random、Date），每帧会被调用 spp 次，每次 t 略有不同，这就是运动模糊的来源。
@@ -150,7 +150,8 @@ vec3 cells(vec3 p){ vec3 i=floor(p),r=vec3(9.,9.,0.); for(int x=-1;x<=1;x++)for(
       gl.disable(gl.SCISSOR_TEST);
     };
 
-    const trace = rt.program(HEAD + LIB + o.glsl + MAIN), post = rt.program(POST), acc = rt.texture(W, H, 4, { mip: true });
+    const progs = {}, tracer = (g) => (progs[g] ??= rt.program(HEAD + LIB + g + MAIN)), post = rt.program(POST), acc = rt.texture(W, H, 4, { mip: true });
+    if (o.glsl) tracer(o.glsl);
     o.setup?.(rt);
     const px = new Uint8Array(4), bands = o.bands;
     const draw = (T) => {
@@ -158,7 +159,7 @@ vec3 cells(vec3 p){ vec3 i=floor(p),r=vec3(9.,9.,0.); for(int x=-1;x<=1;x++)for(
       for (let i = 0; i < spp; i++) {
         // 每次采样错开一点时间，叠起来就是真实的运动模糊
         const f = o.frame(T + (((i * 0.6180339887) % 1) - 0.5) * (o.shutter / o.fps), rt);
-        rt.pass(trace, acc, { _res: [W, H], _seed: i + (n % 200) * spp, _focal: o.focal, _ap: o.aperture, _max: o.maxLight, _cam: f.cam, _tgt: f.tgt, ...f.uniforms }, i > 0, bands);
+        rt.pass(tracer(f.glsl || o.glsl), acc, { _res: [W, H], _seed: i + (n % 200) * spp, _focal: o.focal, _ap: o.aperture, _max: o.maxLight, _cam: f.cam, _tgt: f.tgt, ...f.uniforms }, i > 0, bands);
       }
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, acc.t); gl.generateMipmap(gl.TEXTURE_2D);
       const [fi, fo] = o.fade, fade = (fi ? smooth(0, fi, T + 1 / o.fps) : 1) * (fo ? smooth(o.duration, o.duration - fo, T) : 1);

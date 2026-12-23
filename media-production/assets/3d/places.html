@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8" />
+<title>实景色板</title>
+<style>
+  body { margin: 0; background: #000 }
+  #label { position: absolute; left: 2.2%; top: 3.5%; z-index: 2; color: #fff; font: 600 30px/1.2 "PingFang SC", sans-serif; text-shadow: 0 1px 6px #000a }
+  #label small { font: 500 20px Menlo, monospace; opacity: .7; margin-left: 12px }
+</style>
+<body>
+<div id="label"></div>
+<script src="rt.js"></script>
+<script src="world.js"></script>
+<script src="places.js"></script>
+<!-- 实景色板：每 1 秒一个场景，第 i 个在 i + 0.5 秒。找接近的，把参数抄到 place.html 里改。渲染：render.cjs places.html --stills 0.5,1.5,... -->
+<script>
+  const SCENES = [
+    { name: "城市黄昏", place: "city", cam: [-60, 46, -430], tgt: [40, 78, 300], w: { sun: [-62, 3], clouds: 0.35, haze: 1.3 } },
+    { name: "城市夜航", place: "city", cam: [250, 210, -120], tgt: [20, 60, 330], w: { sun: [140, 30], night: 1, p: [1, 0.36, 0, 0] } },
+    { name: "雨夜街道", place: "street", cam: [-1.2, 1.7, 0], tgt: [0.6, 2.6, 12], w: {} },
+    { name: "清晨街道", place: "street", cam: [2.2, 1.7, 0], tgt: [-0.5, 3, 12], w: { sun: [152, 34], night: 0, haze: 0.8, rain: 0, clouds: 0.2, p: [0.1, 1, 0.8, 0] } },
+    { name: "古塔晨雾", place: "pagoda", cam: [-17, 4, -42], tgt: [0, 13, 0], w: {} },
+    { name: "山间公路", place: "road", cam: [16, 11, -30], tgt: [34, 5, 60], w: {} },
+    { name: "河谷", place: "river", cam: [6, 4.2, -14], tgt: [12, 1.6, 20], w: {} },
+    { name: "瀑布", place: "waterfall", cam: [13, 7, -58], tgt: [0, 16, 0], w: {} },
+    { name: "卷浪", place: "surf", cam: [9, 2.0, 2.2], tgt: [-4, 1.7, 8], w: {} },
+    { name: "龙卷风", place: "tornado", cam: [0, 3, 0], tgt: [18, 40, 300], w: {} },
+    { name: "橡树", place: "oak", cam: [-4, 1.7, -13], tgt: [0, 4.6, 0], w: {} },
+    { name: "秋树近景", place: "oak", cam: [-3.4, 1.5, -5.4], tgt: [0.6, 4.4, 0], w: { sun: [-20, 28], p: [0.9, 0.4, 0.85, 0] } },
+    { name: "奔马", place: "horse", cam: [1.4, 1.1, 2.0], tgt: [0.1, 1.25, 8], w: { birds: [9, 12, 13, 1] } },
+  ];
+  RT.run({ size: [1280, 720], duration: SCENES.length, spp: 48, shutter: 0, focal: 1.5, aperture: 0, maxLight: 8, exposure: 1.1, vignette: 0.45, fade: [0, 0], bands: 12,
+    frame(t) { const s = SCENES[Math.min(SCENES.length - 1, Math.floor(t))]; return { cam: s.cam, tgt: s.tgt, glsl: RT.place(s.place), uniforms: RT.placeWorld(s.place, { time: 0, ...s.w }) }; } });
+  const TEXT = SCENES.map((s) => `${s.name}<small>${s.place}</small>`), seek = window.__seek;
+  window.__seek = async (t) => { document.getElementById("label").innerHTML = TEXT[Math.min(TEXT.length - 1, Math.floor(t))]; await seek(t); };
+</script>
+</body>
+</html>

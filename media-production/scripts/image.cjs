@@ -11,7 +11,7 @@
 //   data-transparent：这张图背景透明
 //   data-bleed：这个元素故意超出画板（出血图形），不算溢出
 const path = require("path"), fs = require("fs");
-const { need, findChrome } = require("./env.cjs");
+const { need, findChrome, closeBrowser } = require("./env.cjs");
 const puppeteer = need("puppeteer-core");
 const args = process.argv.slice(2), VALUED = ["--out", "--only", "--scale", "--format", "--quality", "--at"];
 const opt = (n, d) => { const i = args.indexOf(n); return i > -1 ? args[i + 1] : d; }, has = (n) => args.includes(n);
@@ -109,5 +109,5 @@ const chrome = findChrome();
       }
       console.log(`${file}  ${type === "pdf" ? r.w + "×" + r.h + "（矢量）" : r.w * scale + "×" + r.h * scale}  ${(fs.statSync(file).size / 1024).toFixed(0)} KB`);
     }
-  } finally { await browser.close(); }
+  } finally { await closeBrowser(browser); }
 })().catch((e) => { console.error(e.message); process.exit(1); });

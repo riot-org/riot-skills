@@ -15,7 +15,7 @@ const path = require("path");
 const fs = require("fs");
 const { spawn, spawnSync } = require("child_process");
 
-const { need, findChrome, findFfmpeg } = require("./env.cjs");
+const { need, findChrome, findFfmpeg, closeBrowser } = require("./env.cjs");
 const puppeteer = need("puppeteer-core");
 
 const args = process.argv.slice(2);
@@ -61,7 +61,7 @@ const framesDir = opt("--frames");
     fs.writeFileSync(path.resolve(opt("--info")), JSON.stringify(info));
     console.log(`时长 ${info.dur.toFixed(2)}s，镜头切点 ${info.shots.join(" / ")}`);
     for (const h of info.hits) console.log(`  交锋 ${h.u.toFixed(2)}s  ${h.kind}  接触误差 ${h.left} 米`);
-    await browser.close();
+    await closeBrowser(browser);
     return;
   }
 
@@ -73,7 +73,7 @@ const framesDir = opt("--frames");
     console.log("\n转场:");
     for (const tr of tlInfo.transitions)
       console.log(`  ${tr.at.toFixed(2).padStart(7)}s  ${tr.from} → ${tr.to}  ${tr.type} ${tr.dur}s`);
-    await browser.close();
+    await closeBrowser(browser);
     return;
   }
 
@@ -109,7 +109,7 @@ const framesDir = opt("--frames");
     await sp.setContent(sheet, { waitUntil: "load" });
     const file = path.join(path.dirname(html), "check.png");
     await sp.screenshot({ path: file, fullPage: true });
-    await browser.close();
+    await closeBrowser(browser);
     console.log(`对照图：${file}（${tlInfo.scenes.length} 个场景，${tlInfo.transitions.length} 个转场）`);
     return;
   }
@@ -124,7 +124,7 @@ const framesDir = opt("--frames");
       await page.screenshot({ path: file, type: "jpeg", quality: 85 });
       console.log(file);
     }
-    await browser.close();
+    await closeBrowser(browser);
     return;
   }
 
@@ -139,7 +139,7 @@ const framesDir = opt("--frames");
       await page.screenshot({ path: path.join(framesDir, `${String(i).padStart(5, "0")}.png`), omitBackground: true });
       progress(i);
     }
-    await browser.close();
+    await closeBrowser(browser);
     console.log(`\n完成：${total} 帧 → ${path.resolve(framesDir)}`);
     return;
   }
@@ -173,7 +173,7 @@ const framesDir = opt("--frames");
   }
   ff.stdin.end();
   const code = await closed;
-  await browser.close();
+  await closeBrowser(browser);
   if (code !== 0) {
     console.error(ffErr);
     process.exit(1);

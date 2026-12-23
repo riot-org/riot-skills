@@ -24,13 +24,13 @@
   const sunColor = (el, haze) => { const m = 1 / (Math.max(0, Math.sin(el * R)) + 0.15 * Math.pow(Math.max(0.1, el + 3.885), -1.253)); return [[5.8, 0.65], [13.5, 1.88], [33.1, 0.085]].map(([r, o]) => Math.exp(-m * (r * 0.008 + 0.0044 * haze * 1.2 + o * 0.015))); };
   RT.world = (o = {}) => {
     const T = o.terrain || "alps"; if (!TERRAIN.includes(T)) throw Error(`没有这种地形：${T}。可选：${TERRAIN.join("、")}`);
-    o = { sun: [60, 25], night: 0, aurora: 0, haze: 1, fog: 0, fogTop: 1.5, godrays: 0, clouds: 0, cloudBase: 22, wind: [0.6, 0.25], waves: 0.4, water: [0.004, 0.03, 0.045], snow: 1e3, green: 0, trees: 0, rain: 0, snowfall: 0, flash: 0, rainbow: 0, expo: 1, time: 0, ...DEF[T], ...o };
+    o = { sun: [60, 25], night: 0, aurora: 0, haze: 1, fog: 0, fogTop: 1.5, godrays: 0, clouds: 0, cloudBase: 22, wind: [0.6, 0.25], waves: 0.4, water: [0.004, 0.03, 0.045], snow: 1e3, green: 0, trees: 0, rain: 0, snowfall: 0, flash: 0, rainbow: 0, birds: [0, 0, 12, 1], expo: 1, time: 0, ...DEF[T], ...o };
     const [az, el] = o.sun, dir = [Math.sin(az * R) * Math.cos(el * R), Math.sin(el * R), Math.cos(az * R) * Math.cos(el * R)];
     const dim = RT.smooth(-5, 0.5, el) * (1 - 0.8 * RT.smooth(0.55, 1, o.clouds)), day = sunColor(el, o.haze).map((v) => v * 5 * dim), moon = [0.055, 0.08, 0.13], air = T === "moon" ? 0 : 1;
     const E = air ? day.map((v, i) => RT.mix(v, moon[i], o.night)) : [4.2, 4.1, 3.9];
     // 自动曝光：太阳越低画面越暗，像相机一样补回来一部分
     const auto = air ? RT.mix(RT.mix(0.85, 0.42, RT.smooth(-3, 20, el)), 3.6, o.night) : 0.55;
-    return { uSun: dir, uSunE: E, uAir: [air, o.haze, o.night, o.aurora], uFogK: [o.fog * 0.16, o.fogTop, o.godrays, o.rainbow], uCloud: [o.clouds, o.cloudBase, o.wind[0] * o.time, o.wind[1] * o.time], uSea: [o.sea ?? -1e3, o.waves, o.time, 0], uDeep: o.water, uCover: [o.snow, o.green, o.trees, 0], uFall: [o.rain, o.snowfall, o.flash, 0], uExpo: auto * o.expo, uTerrain: { int: TERRAIN.indexOf(T) } };
+    return { uSun: dir, uSunE: E, uAir: [air, o.haze, o.night, o.aurora], uFogK: [o.fog * 0.16, o.fogTop, o.godrays, o.rainbow], uCloud: [o.clouds, o.cloudBase, o.wind[0] * o.time, o.wind[1] * o.time], uSea: [o.sea ?? -1e3, o.waves, o.time, 0], uDeep: o.water, uCover: [o.snow, o.green, o.trees, 0], uFall: [o.rain, o.snowfall, o.flash, 0], uExpo: auto * o.expo, uBirds: o.birds, uTerrain: { int: TERRAIN.indexOf(T) } };
   };
   RT.TERRAINS = TERRAIN;
 
@@ -68,6 +68,24 @@ vec4 clouds(vec3 ro,vec3 rd){ // rgb 云的光，a 透过率
 vec3 sky(vec3 ro,vec3 rd,bool disk){ vec3 c=skyBase(rd,disk); vec4 k=clouds(ro,rd); return c*k.a+k.rgb; }
 `;
 
+  // 大场景和 places.js 共用：起伏噪声、波浪、雨雪、飞鸟
+  RT.FIELD = `
+uniform vec4 uBirds;
+vec2 h2(vec2 p){ return vec2(hash1(vec3(p,1.)),hash1(vec3(p,2.))); }
+vec3 noised(vec2 p){ vec2 i=floor(p),f=p-i,u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*f*(f*(f-2.)+1.); float a=hash1(vec3(i,0.)),b=hash1(vec3(i+vec2(1,0),0.)),c=hash1(vec3(i+vec2(0,1),0.)),d=hash1(vec3(i+1.,0.)); return vec3(a+(b-a)*u.x+(c-a)*u.y+(a-b-c+d)*u.x*u.y,du*(vec2(b-a,c-a)+(a-b-c+d)*u.yx)); }
+const mat2 M2=mat2(.8,-.6,.6,.8);
+// 侵蚀地形：坡度大的地方少叠细节，自然形成山脊和冲沟
+float eroded(vec2 p,int o){ float a=0.,b=1.; vec2 d=vec2(0); for(int i=0;i<o;i++){ vec3 n=noised(p); d+=n.yz; a+=b*n.x/(1.+dot(d,d)); b*=.5; p=M2*p*2.; } return a; }
+float rolling(vec2 p,int o){ float a=0.,b=.5; for(int i=0;i<o;i++){ a+=b*noised(p).x; b*=.48; p=M2*p*2.03; } return a; }
+float waveH(vec2 p,int n,float tm){ float f=1.,a=1.,s=0.,w=0.,an=0.; vec2 q=p*.55; for(int i=0;i<n;i++){ vec2 d=vec2(sin(an),cos(an)); float x=dot(d,q)*f+tm*(1.1+.35*f*.3)*1.6,e=exp(sin(x)-1.); q-=d*e*cos(x)*a*.38; s+=e*a; w+=a; a*=.81; f*=1.19; an+=1232.399963; } return s/w; }
+// ---- 雨雪：一层层贴在镜头周围的圆柱面上，近大远小 ----
+vec3 falling(vec3 rd,float tm){ vec3 c=vec3(0); if(uFall.x+uFall.y<=0.) return c; float az=atan(rd.x,rd.z),el=rd.y/length(rd.xz); vec3 lit=skyBase(vec3(0,.7,.7),false)*.7+uSunE*.06+uFall.z*vec3(1.);
+  if(uFall.x>0.) for(int k=0;k<6;k++){ float z=2.+float(k)*1.5; vec2 q=vec2((az+el*.05)*z*19.,el*z*.75+tm*(5.5+.5*float(k))); vec2 i=floor(q),f=q-i; float h=hash1(vec3(i,float(k))); if(h<uFall.x*.55) c+=lit*.50/z*smoothstep(.10,.0,abs(f.x-.15-.7*fract(h*77.)))*smoothstep(0.,.5,f.y)*smoothstep(1.,.85,f.y); }
+  if(uFall.y>0.) for(int k=0;k<9;k++){ float z=1.4+float(k)*1.25; vec2 q=vec2(az*z*3.2+.45*sin(tm*.7+float(k)*2.+el*2.),el*z*3.2+tm*(1.15+.12*float(k))); vec2 i=floor(q),f=q-i; vec2 o=h2(i+float(k)*17.); if(hash1(vec3(i,float(k)+40.))<uFall.y*.6){ float r=.045+.05*o.x; c+=lit*1.6*smoothstep(r,r*.25,length(f-.2-.6*o))/(1.+.22*z); } } return c; }
+// ---- 飞鸟：一群远处的剪影，扇翅、滑翔交替。uBirds = [数量, 方位角, 仰角, 大小] ----
+vec3 birds(vec3 c,vec3 rd,float tm){ if(uBirds.x<.5) return c; vec2 a=vec2(atan(rd.x,rd.z),asin(rd.y)); for(int i=0;i<24;i++){ if(float(i)>=uBirds.x) break; float k=float(i); vec2 r=h2(vec2(k,3.)),q2=h2(vec2(k,9.)); float s=uBirds.w*.012*(.6+.7*r.y); vec2 o=radians(uBirds.yz)+vec2((r.x-.5)*.42+tm*.012*(.8+.4*q2.x),(q2.y-.5)*.16+.006*sin(tm*.8+k)); vec2 q=(a-o)/s; float b=.25*sin(tm*.4+k); q=mat2(cos(b),-sin(b),sin(b),cos(b))*q; if(abs(q.x)>1.2||abs(q.y)>1.2) continue; float x=abs(q.x),g=smoothstep(-.3,.5,sin(tm*.9+k*2.)),fl=mix(.18,.62*sin(tm*8.5+k*1.7),g); float y=fl*x*(1.6-.9*x)+.10*x*(1.-x); float th=.075*(1.-x)+.012; float m=smoothstep(.035,.0,abs(q.y-y+.04*x)-th)*step(x,1.); m=max(m,smoothstep(.04,.0,length(q*vec2(1.,.55)-vec2(0.,.0))-.085)); c=mix(c,c*.10+vec3(.004),m*.93); } return c; }
+`;
+
   // ================= 近景产品借用天空 =================
   RT.OUTDOOR = RT.SKY + `
 vec3 background(vec3 rd){ vec3 c=sky(vec3(0),normalize(vec3(rd.x,abs(rd.y)+.003,rd.z)),false); if(rd.y<0.) c*=.55; return min(c*uExpo,vec3(6.)); }
@@ -77,15 +95,9 @@ float fog(vec3 p){ return smoothstep(14.,55.,length(p.xz)); }
 `;
 
   // ================= 大场景 =================
-  RT.WORLD = RT.SKY + `
-vec2 h2(vec2 p){ return vec2(hash1(vec3(p,1.)),hash1(vec3(p,2.))); }
-vec3 noised(vec2 p){ vec2 i=floor(p),f=p-i,u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*f*(f*(f-2.)+1.); float a=hash1(vec3(i,0.)),b=hash1(vec3(i+vec2(1,0),0.)),c=hash1(vec3(i+vec2(0,1),0.)),d=hash1(vec3(i+1.,0.)); return vec3(a+(b-a)*u.x+(c-a)*u.y+(a-b-c+d)*u.x*u.y,du*(vec2(b-a,c-a)+(a-b-c+d)*u.yx)); }
-const mat2 M2=mat2(.8,-.6,.6,.8);
-// 侵蚀地形：坡度大的地方少叠细节，自然形成山脊和冲沟
-float eroded(vec2 p,int o){ float a=0.,b=1.; vec2 d=vec2(0); for(int i=0;i<o;i++){ vec3 n=noised(p); d+=n.yz; a+=b*n.x/(1.+dot(d,d)); b*=.5; p=M2*p*2.; } return a; }
+  RT.WORLD = RT.SKY + RT.FIELD + `
 // 山峰：先把噪声折成尖脊，再侵蚀
 float peaks(vec2 p,int o){ float a=0.,b=.62; vec2 d=vec2(0); p+=.35*vec2(noised(p*.7).x,noised(p*.7+5.).x); for(int i=0;i<o;i++){ vec3 n=noised(p); float k=n.x*2.-1.,v=1.-sqrt(k*k+.007); vec2 g=-2.*k/sqrt(k*k+.007)*n.yz; d+=g*(i<2?.32:.5)*(i==0?.6:1.)*b*2.; a+=b*(i<2?v*v:v*.8)/(1.+dot(d,d)*.9); b*=.49; p=M2*p*2.02+3.1; } return a; }
-float rolling(vec2 p,int o){ float a=0.,b=.5; for(int i=0;i<o;i++){ a+=b*noised(p).x; b*=.48; p=M2*p*2.03; } return a; }
 float duneH(vec2 p){ float h=0.; vec2 w=p+3.5*vec2(rolling(p*.10,3),rolling(p*.10+9.,3)); for(int i=0;i<2;i++){ float s=i==0?.10:.23,x=w.y*s+1.5*noised(w*s*vec2(.35,.2)+float(i)*5.).x*(i==0?1.:.7)+w.x*s*(i==0?.22:-.3),f=fract(x); float pr=f<.70?pow(f/.70,1.55):pow((1.-f)/.30,1.12); h+=pr*(i==0?3.1:.75)*(.35+.9*noised(w*s*.5+float(i)*3.+2.).x); } return h; }
 float craters(vec2 p,int o){ float h=0.; for(int k=0;k<o;k++){ float s=.045*pow(2.3,float(k)); vec2 q=p*s+float(k)*3.7,i=floor(q); for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 c=i+vec2(x,y),r=h2(c); if(hash1(vec3(c,5.))<.45) continue; float R0=.16+.30*hash1(vec3(c,3.)),d=length(q-c-.25-.5*r)/R0; if(d<1.9) h+=(d<1.?(d*d-1.)*.95+.28:.28*pow(max(0.,1.-(d-1.)/.9),2.4))*R0*.34/s; } } return h; }
 float H(vec2 p,int o){
@@ -106,7 +118,6 @@ float hitLand(vec3 ro,vec3 rd,float far,int o,int steps,bool wood){ float top=ma
 float shadowSun(vec3 p){ float s=1.; if(uSun.y<-.02) return 0.; if(uTerrain!=5){ vec3 d=normalize(uSun+.006*(vec3(rnd(),rnd(),rnd())-.5)); if(hitLand(p,d,60.,7,70,uCover.z>0.)>0.) return 0.; }
   if(uCloud.x>0.&&uSun.y>.03){ vec3 q=p+uSun*((uCloud.y+2.5-p.y)/uSun.y); s*=exp(-cloudD(q,false)*4.5); } return s; }
 // ---- 海面：很多方向不同的尖顶波浪叠加 ----
-float waveH(vec2 p,int n,float tm){ float f=1.,a=1.,s=0.,w=0.,an=0.; vec2 q=p*.55; for(int i=0;i<n;i++){ vec2 d=vec2(sin(an),cos(an)); float x=dot(d,q)*f+tm*(1.1+.35*f*.3)*1.6,e=exp(sin(x)-1.); q-=d*e*cos(x)*a*.38; s+=e*a; w+=a; a*=.81; f*=1.19; an+=1232.399963; } return s/w; }
 float seaH(vec2 p,int n){ return uSea.x+(waveH(p*3.2,n,uSea.z)-.38)*.36*uSea.y; }
 float hitSea(vec3 ro,vec3 rd){ if(uSea.x<-900.||rd.y>=0.&&ro.y>uSea.x+.4*uSea.y) return -1.; float top=uSea.x+.23*uSea.y,t=max(0.,(ro.y-top)/-min(rd.y,-1e-4)); if(t>400.) return -1.; if(t>26.) return (ro.y-uSea.x)/-rd.y; for(int i=0;i<44;i++){ vec3 p=ro+rd*t; float d=p.y-seaH(p.xz,12); if(d<.001*(1.+t*.2)) break; t+=max(d*.55,.0015); if(p.y<uSea.x-.3*uSea.y-.02) break; } return t; }
 vec3 seaN(vec2 p,float t){ float e=.0025+t*.0010; int n=t<14.?30:t<60.?22:14; float h=seaH(p,n); vec3 g=normalize(vec3(h-seaH(p+vec2(e,0),n),e,h-seaH(p+vec2(0,e),n))); return normalize(mix(g,vec3(0,1,0),smoothstep(20.,260.,t)*.82)); }
@@ -139,12 +150,8 @@ vec3 shadeSea(vec3 ro,vec3 rd,float t){ vec3 p=ro+rd*t; p.y=max(p.y,uSea.x-.3); 
   float sh=.35+.65*shadowSun(q); vec3 up=dome(vec3(0,1,0)); vec3 body=uDeep*(uSunE*max(uSun.y,.03)*1.3*sh+up*1.4); float hh=clamp((p.y-uSea.x)/(.2*uSea.y+1e-3),0.,1.); body+=uSunE*sh*vec3(.01,.085,.07)*hh*hh*uSea.y*.35*(.4+pow(max(dot(rd,uSun),0.),3.)*1.6)*exp(-t*.02);
   float foam=0.; if(uTerrain!=5){ vec3 d=refract(rd,n,.75); float dep=max(p.y-H(p.xz,8),0.),len=dep/max(-d.y,.25); if(dep<4.){ vec3 b=p+d*len; vec3 bn=vec3(0,1,0),e; float w; vec3 a=ground(vec3(b.x,uSea.x+.03,b.z),bn,t,e,w)*1.5; float ca=waveH(b.xz*9.,8,uSea.z*1.3); a*=.75+1.1*smoothstep(.45,.8,ca)*exp(-dep*1.5); vec3 tr=exp(-len*vec3(3.4,.62,.44)*1.1); body=mix(body,a*(uSunE*max(uSun.y,.05)*sh+up),tr); } float sw=.5+.5*sin(dep*34.-uSea.z*1.4+5.*rolling(p.xz*1.5,2)); foam=smoothstep(.10,.0,dep-.035*sw)*smoothstep(.35,.62,rolling(p.xz*16.+uSea.z*.2,4)+.22*sw); }
   float cr=smoothstep(.66,.98,hh+.32*(rolling(p.xz*5.+uSea.z*.12,4)-.5))*smoothstep(.55,1.2,uSea.y); foam=max(foam,cr*smoothstep(.42,.66,rolling(p.xz*22.,4))*exp(-t*.012)); vec3 c=mix(body,R,F); return mix(c,vec3(.78)*(uSunE*max(uSun.y,.05)*sh+up),clamp(foam,0.,1.)*.85); }
-// ---- 雨雪：一层层贴在镜头周围的圆柱面上，近大远小 ----
-vec3 falling(vec3 rd,float tm){ vec3 c=vec3(0); if(uFall.x+uFall.y<=0.) return c; float az=atan(rd.x,rd.z),el=rd.y/length(rd.xz); vec3 lit=skyBase(vec3(0,.7,.7),false)*.7+uSunE*.06+uFall.z*vec3(1.);
-  if(uFall.x>0.) for(int k=0;k<6;k++){ float z=2.+float(k)*1.5; vec2 q=vec2((az+el*.05)*z*19.,el*z*.75+tm*(5.5+.5*float(k))); vec2 i=floor(q),f=q-i; float h=hash1(vec3(i,float(k))); if(h<uFall.x*.55) c+=lit*.50/z*smoothstep(.10,.0,abs(f.x-.15-.7*fract(h*77.)))*smoothstep(0.,.5,f.y)*smoothstep(1.,.85,f.y); }
-  if(uFall.y>0.) for(int k=0;k<9;k++){ float z=1.4+float(k)*1.25; vec2 q=vec2(az*z*3.2+.45*sin(tm*.7+float(k)*2.+el*2.),el*z*3.2+tm*(1.15+.12*float(k))); vec2 i=floor(q),f=q-i; vec2 o=h2(i+float(k)*17.); if(hash1(vec3(i,float(k)+40.))<uFall.y*.6){ float r=.045+.05*o.x; c+=lit*1.6*smoothstep(r,r*.25,length(f-.2-.6*o))/(1.+.22*z); } } return c; }
 vec3 radiance(vec3 ro,vec3 rd){ float g=max(H(ro.xz,5),uSea.x+.02)+.10; ro.y=max(ro.y,g+(uTerrain==5?.12:.22)); bool wood=uCover.z>0.; float tl=uTerrain==5?-1.:hitLand(ro,rd,230.,10,uTerrain==0?420:260,wood),ts=hitSea(ro,rd); vec3 c;
   if(ts>0.&&(tl<0.||ts<tl)) c=aerial(shadeSea(ro,rd,ts),ro,rd,ts); else if(tl>0.) c=aerial(shadeLand(ro,rd,tl,wood),ro,rd,tl); else { c=sky(ro,rd,true); if(uFogK.x>0.||uFogK.z>0.){ c=aerial(c,ro,rd,160.)*.6+c*.4*exp(-min(fogOD(ro,rd,160.),30.)); } }
-  return (c+falling(rd,uSea.z))*uExpo; }
+  return (birds(c,rd,uSea.z)+falling(rd,uSea.z))*uExpo; }
 `;
 })();

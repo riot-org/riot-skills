@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8" />
+<title>实景起步模板</title>
+<style>body { margin: 0; background: #000 }</style>
+<body>
+<script src="rt.js"></script>
+<script src="world.js"></script>
+<script src="places.js"></script>
+<!--
+  实景起步模板：黄昏的城市天际线，8 秒，镜头贴着水面往前推，太阳落下，灯亮起来。
+  换场景：先在 places.html（色板）里找接近的，把 PLACE、镜头和参数抄过来。所有场景和参数见 places.js 开头。1 个单位 = 1 米。
+-->
+<script>
+  const D = 8, PLACE = "city";
+  RT.run({
+    size: [1920, 1080],
+    duration: D,
+    spp: 48,
+    focal: 1.5,
+    aperture: 0,
+    maxLight: 8,
+    vignette: 0.45,
+    bands: 12,
+    glsl: RT.place(PLACE),
+    frame(t) {
+      const k = RT.smooth(0, D, t);
+      return {
+        cam: [RT.mix(-60, -20, k), RT.mix(40, 52, k), RT.mix(-430, -340, k)],
+        tgt: [40, 78, 300],
+        uniforms: RT.placeWorld(PLACE, { sun: [-62, RT.mix(5, -1.2, k)], clouds: 0.35, haze: 1.1, expo: RT.mix(1, 1.9, k * k), birds: [8, -6, 14, 0.6], time: t }),
+      };
+    },
+  });
+</script>
+</body>
+</html>
