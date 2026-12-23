@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8" />
+<title>户外起步模板</title>
+<style>body { margin: 0; background: #000 }</style>
+<body>
+<script src="rt.js"></script>
+<script src="world.js"></script>
+<!--
+  户外起步模板：雪山日出延时，8 秒。太阳升起、谷雾散开、云飘过，镜头缓缓前推。
+  做新画面时改 frame 里的 RT.world 参数和镜头。先在 world.html（色板）里找一个接近的场景抄参数。所有参数见 world.js 开头。
+-->
+<script>
+  const D = 8;
+  RT.run({
+    size: [1920, 1080],
+    duration: D,
+    spp: 32,
+    focal: 1.5,
+    aperture: 0, // 大场景没有景深，加了反而像微缩模型
+    maxLight: 8,
+    vignette: 0.45,
+    glsl: RT.WORLD,
+    frame(t) {
+      const k = RT.smooth(0, D, t);
+      return {
+        cam: [RT.mix(20, 23, k), RT.mix(7, 7.6, k), RT.mix(-32, -28, k)],
+        tgt: [14, 4.4, 0],
+        uniforms: RT.world({
+          terrain: "alps",
+          sun: [-72, RT.mix(1.5, 15, k)], // 太阳从地平线升到 15°
+          snow: 1.5,
+          fog: RT.mix(1, 0.55, k), fogTop: 1.6,
+          clouds: 0.32, wind: [2.5, 0.8],
+          time: t,
+        }),
+      };
+    },
+  });
+</script>
+</body>
+</html>

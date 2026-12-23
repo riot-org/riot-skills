@@ -1,6 +1,7 @@
 {
   "_comment": "30 秒温暖回顾（照片集、品牌故事、感谢视频）。无 drop，速度慢，照片每 3.2s 一张 = 一小节（75 BPM）。",
   "duration": 30,
+  "genre": "warm",
   "bar": 3.2,
   "anchor": 3.2,
   "progression": ["C", "G", "Am", "F"],

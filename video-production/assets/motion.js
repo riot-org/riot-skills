@@ -314,6 +314,7 @@
     const c = list.find(([a, b]) => t >= a && t < b);
     if (!c) {
       box.innerHTML = "";
+      delete box.dataset.cur; // 不清掉的话，同一条字幕再次出现时不会重建 <span>
       return;
     }
     if (box.dataset.cur !== c[2]) {
@@ -349,6 +350,16 @@
   const wipeClip = (dir, p) => {
     const r = (1 - p) * 100;
     return dir === "left" ? `inset(0 0 0 ${r}%)` : dir === "up" ? `inset(${r}% 0 0 0)` : dir === "down" ? `inset(0 0 ${r}% 0)` : `inset(0 ${r}% 0 0)`;
+  };
+  // iris 的终点半径：圆心到最远角的距离（留 2% 余量），圆心偏在一边时也能盖满画面
+  const irisRadius = (at) => {
+    const { clientWidth: w, clientHeight: h } = document.getElementById("stage");
+    const px = (v, size) => (/^-?[\d.]+%$/.test(v) ? (parseFloat(v) / 100) * size : /^-?[\d.]+px$/.test(v) ? parseFloat(v) : NaN);
+    const [ax, ay] = at.trim().split(/\s+/);
+    const x = px(ax, w);
+    const y = px(ay ?? "50%", h);
+    if (Number.isNaN(x + y)) return Math.hypot(w, h) * 1.02; // left / center 等关键字：按整条对角线算，一定够
+    return Math.hypot(Math.max(x, w - x), Math.max(y, h - y)) * 1.02;
   };
   M.TRANSITIONS = {
     cut: { dur: 0 },
@@ -393,7 +404,10 @@
       in: (p) => ({ o: p, blur: 24 * (1 - p) }),
       out: (p) => ({ o: 1 - p, blur: 24 * p }),
     },
-    iris: { dur: 0.8, ease: "inOut", in: (p, tr) => ({ clip: `circle(${(p * 72).toFixed(2)}% at ${tr.at || "50% 50%"})` }) },
+    iris: { dur: 0.8, ease: "inOut", in: (p, tr) => {
+      const at = tr.at || "50% 50%";
+      return { clip: `circle(${(p * irisRadius(at)).toFixed(1)}px at ${at})` };
+    } },
   };
   function normTr(x) {
     if (!x) x = "crossfade";

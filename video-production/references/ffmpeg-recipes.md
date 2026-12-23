@@ -1,6 +1,6 @@
 # ffmpeg 配方
 
-`ffmpeg` 找不到时，用 `~/.cache/video-production/node_modules/@ffmpeg-installer/*/ffmpeg`（setup.sh 装的）。
+`ffmpeg` 找不到时，用 `~/.cache/video-production/node_modules/@ffmpeg-installer/*/ffmpeg`（setup.sh 装的）。这个包不带 `ffprobe`，没有时用 `ffmpeg -i in.mp4` 看信息。
 
 ## 目录
 - 查看信息
@@ -59,6 +59,8 @@ ffmpeg -i rec.mp4 -vf "mpdecimate,setpts=N/FRAME_RATE/TB" -an trimmed.mp4
 
 ## 文字、字幕、水印
 
+烧录字幕要 ffmpeg 带 libass，有些安装版本没有。先查 `ffmpeg -filters | grep subtitles`，没有输出就把视频放进 HTML 时间轴，用 `M.syncVideo` + `M.captions` 画字幕，或者用软字幕。
+
 ```bash
 # 烧录 SRT 字幕（中文要指定字体）
 ffmpeg -i in.mp4 -vf "subtitles=subs.srt:force_style='FontName=PingFang SC,FontSize=22,Outline=1,MarginV=40'" -c:a copy out.mp4
@@ -73,8 +75,8 @@ ffmpeg -i in.mp4 -i logo.png -filter_complex "[1]scale=160:-1[l];[0][l]overlay=W
 ## 音频
 
 ```bash
-# 给视频配乐（视频原声丢弃），音乐比视频长时以视频为准
-ffmpeg -i video.mp4 -i music.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest out.mp4
+# 给视频配乐（视频原声丢弃），以视频时长为准（音乐短了补静音，长了截断）
+ffmpeg -i video.mp4 -i music.wav -map 0:v -map 1:a -c:v copy -af apad -c:a aac -b:a 192k -shortest out.mp4
 # 音乐淡入淡出（视频 30s：开头 1s 淡入，最后 2s 淡出）
 ffmpeg -i music.wav -af "afade=t=in:d=1,afade=t=out:st=28:d=2" music_faded.wav
 # 旁白 + 音乐，音乐被旁白自动压低（侧链）

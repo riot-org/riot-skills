@@ -8,6 +8,7 @@
 //   node render.cjs <video.html> --stills 2,9,20     只截这几秒到 <html 所在目录>/stills/
 //   node render.cjs <video.html> --frames dir/       输出 PNG 序列（页面背景透明时保留透明通道）
 //   node render.cjs <video.html> --check             每个场景的静止帧 + 每个转场 5 帧，拼成 check.png（需用 M.timeline）
+//   加 --draft                                    只对 3D 场景（rt.js）有效：半分辨率、低采样，快速看效果
 //   node render.cjs <video.html> --timeline          打印场景、转场的时间点（写配乐和字幕时用）
 const path = require("path");
 const fs = require("fs");
@@ -30,9 +31,12 @@ const opt = (name, def) => {
   const i = args.indexOf(name);
   return i > -1 ? args[i + 1] : def;
 };
-const html = path.resolve(args.find((a, i) => !a.startsWith("--") && !(args[i - 1] || "").startsWith("--")) || "");
-if (!fs.existsSync(html)) {
-  console.error("用法：node render.cjs <video.html> [--out x.mp4] [--fps 30] [--audio x.wav] [--stills 1,2,3] [--frames dir] [--check] [--timeline]");
+// 只有这些选项后面跟值；--check、--timeline 不带值，写在文件名前后都行
+const VALUED = ["--out", "--fps", "--audio", "--stills", "--frames"];
+const htmlArg = args.find((a, i) => !a.startsWith("--") && !VALUED.includes(args[i - 1]));
+const html = path.resolve(htmlArg || "");
+if (!htmlArg || !fs.existsSync(html)) {
+  console.error("用法：node render.cjs <video.html> [--out x.mp4] [--fps 30] [--audio x.wav] [--stills 1,2,3] [--frames dir] [--check] [--timeline] [--draft]");
   process.exit(1);
 }
 const FPS = Number(opt("--fps", 30));
@@ -76,7 +80,8 @@ function findFfmpeg() {
   });
   const page = await browser.newPage();
   page.on("pageerror", (e) => console.error("页面报错：", e.message));
-  await page.goto("file://" + html + "?render", { waitUntil: "networkidle0", timeout: 60000 });
+  page.on("console", (m) => m.type() === "warn" && console.warn("页面警告：", m.text())); // 如「场景太短」
+  await page.goto("file://" + html + "?render" + (args.includes("--draft") ? "&draft" : ""), { waitUntil: "networkidle0", timeout: 60000 });
   const [w, h] = await page.evaluate(() => window.__size || [1920, 1080]);
   await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
   await page.evaluate(() => window.__ready);
@@ -164,9 +169,20 @@ function findFfmpeg() {
     return;
   }
 
-  const audioArgs = audio ? ["-i", path.resolve(audio), "-c:a", "aac", "-b:a", "192k", "-shortest"] : [];
+  // 成片时长始终等于画面时长：音频短了补静音，长了截断（不用 -shortest，它会把画面也截短）
+  const audioArgs = audio ? ["-i", path.resolve(audio), "-af", "apad", "-c:a", "aac", "-b:a", "192k"] : [];
+  if (audio) {
+    const m = /Duration: (\d+):(\d+):([\d.]+)/.exec(String(spawnSync(findFfmpeg(), ["-i", path.resolve(audio)]).stderr));
+    const len = m && m[1] * 3600 + m[2] * 60 + Number(m[3]);
+    if (m && len < total / FPS - 0.1) console.warn(`注意：音频 ${len.toFixed(2)}s 比画面 ${(total / FPS).toFixed(2)}s 短，结尾会没有声音`);
+    if (m && len > total / FPS + 0.1) console.warn(`注意：音频 ${len.toFixed(2)}s 比画面 ${(total / FPS).toFixed(2)}s 长，会被硬切，记得提前淡出`);
+  }
   const ff = spawn(findFfmpeg(), [
     "-y", "-f", "image2pipe", "-framerate", String(FPS), "-i", "-", ...audioArgs,
+    // 截图是 JPEG（bt601 全范围），转成高清视频标准的 bt709 有限范围并打上标记，否则部分播放器会偏色
+    "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709",
+    "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+    "-t", String(total / FPS),
     "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
     out,
   ], { stdio: ["pipe", "ignore", "pipe"] });

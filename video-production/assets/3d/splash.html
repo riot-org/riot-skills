@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8" />
+<title>玻璃球落水</title>
+<style>body { margin: 0; background: #000 }</style>
+<body>
+<script src="rt.js"></script>
+<!--
+  进阶示例：玻璃球落水慢镜头，9 秒。演示折射套折射、水面高度场、水膜和水滴、变速慢镜头。
+  波纹按重力-毛细波的色散关系算，水滴是抛体运动；水冠和水柱是照着真实照片用公式造型，不是流体模拟。
+  很慢：1080p、40 次采样在 M4 上 2–12 秒一帧，看显卡当时的状态。先用 render.cjs --draft 看效果。
+-->
+<!-- 水面高度场：主波纹 + 每颗水滴落水的小波纹 + 微风纹 -->
+<script id="height" type="x-glsl">
+in vec2 uv; out vec4 o; uniform sampler2D rad; uniform float tau; uniform vec4 rings[120]; uniform int nR;
+float R(float r){ // 三次 B 样条取样径向波高
+  float x=r/18.*1024.-.5,i=floor(x),f=x-i; float s=0.;
+  vec4 w=vec4((1.-f)*(1.-f)*(1.-f),3.*f*f*f-6.*f*f+4.,-3.*f*f*f+3.*f*f+3.*f+1.,f*f*f)/6.;
+  for(int j=0;j<4;j++) s+=w[j]*texelFetch(rad,ivec2(clamp(int(abs(i+float(j)-1.)),0,1023),0),0).r; return s;}
+void main(){ vec2 p=(uv-.5)*24.; float r=length(p); float a=atan(p.y,p.x);
+  float irr=1.+.035*sin(a*3.+1.)*smoothstep(.6,2.,r)+.02*sin(a*7.+2.)*smoothstep(1.,3.,r);
+  float h=R(r*irr);
+  for(int i=0;i<nR;i++){ float t=tau-rings[i].z; if(t<=0.) continue; float d=length(p-rings[i].xy); float c=1.25;
+    float q=(d-c*t)/(.16+.12*t); h+=rings[i].w*exp(-q*q)*cos((d-c*t)*15./(1.+.5*t))*exp(-t*.9)*smoothstep(0.,.12,t); }
+  h+=.0022*(sin(p.x*1.7+p.y*.9+tau*.8)+sin(p.x*-1.1+p.y*2.3+tau*.9)+.6*sin(p.x*3.1-p.y*2.7-tau*1.1));
+  h*=smoothstep(12.,9.,max(abs(p.x),abs(p.y)));
+  o=vec4(h,0,0,1);}
+</script>
+<!-- 场景：水面、水冠、水柱、玻璃球、水滴、灯光 -->
+<script id="scene" type="x-glsl">
+uniform sampler2D H,C; uniform float ballY,Hc,Rc,lean,jetH,jetR,yMax,yMin; uniform vec4 drops[120]; uniform int nD;
+float hL(vec2 p){ return texture(H,p/24.+.5).r; }
+float hS(vec2 p){ vec2 x=(p/24.+.5)*2048.-.5,i=floor(x),f=x-i; vec2 w0=(1.-f)*(1.-f)*(1.-f)/6.,w1=(3.*f*f*f-6.*f*f+4.)/6.,w3=f*f*f/6.,w2=1.-w0-w1-w3;
+  vec2 g0=w0+w1,g1=w2+w3,a=(i-.5+w1/g0)/2048.+.5/2048.,b=(i+1.5+w3/g1)/2048.+.5/2048.;
+  return g0.y*(g0.x*texture(H,a).r+g1.x*texture(H,vec2(b.x,a.y)).r)+g1.y*(g0.x*texture(H,vec2(a.x,b.y)).r+g1.x*texture(H,b).r); }
+float extra(vec3 p,float d){ float r=length(p.xz);
+  if(Hc>.02){ vec2 q=vec2(r-Rc-.3,p.y-Hc*.5); float bd=length(q)-(Hc*1.1+1.);
+    if(bd>.3) d=min(d,bd); else {
+      vec2 c=texture(C,vec2(atan(p.z,p.x)/6.2831853,.5)).rg; float h=Hc*c.r; float y=clamp(p.y,-.4,h); float yy=max(y,0.);
+      float rs=Rc+lean*yy+.10*yy*yy+c.g*(.25+yy); float e=(h-y)/.09;
+      float th=mix(.085,.026,clamp(yy/h,0.,1.))+.036*exp(-e*e); th*=smoothstep(.02,.35,Hc);
+      d=smin(d,length(vec2(r-rs,p.y-y))-th,mix(.75,.2,smoothstep(.15,1.,Hc)));} }
+  if(jetH>.02){ float y=clamp(p.y,-.6,jetH); float k=clamp(y/jetH,0.,1.); float rr=jetR*(1.-.62*k)*(1.+.10*sin(y*7.)*k)+.12*jetR*exp(-pow((jetH-y)/.22,2.))*2.;
+    d=smin(d,length(vec2(r,p.y-y))-rr,.5); }
+  return d; }
+float map(vec3 p){ return extra(p,p.y-hL(p.xz)); }
+float mapS(vec3 p){ return extra(p,p.y-hS(p.xz)); }
+vec3 nrm(vec3 p){ const vec2 e=vec2(.012,-.012); return normalize(e.xyy*mapS(p+e.xyy)+e.yyx*mapS(p+e.yyx)+e.yxy*mapS(p+e.yxy)+e.xxx*mapS(p+e.xxx)); }
+// 水面求交：med=+1 从空气，-1 从水下
+float water(vec3 ro,vec3 rd,float med,float tM){ float t=.0;
+  if(med>0.){ if(ro.y>yMax){ if(rd.y>=0.) return 1e9; t=(yMax-ro.y)/rd.y; } }
+  else if(ro.y<yMin){ if(rd.y<=0.) return 1e9; t=(yMin-ro.y)/rd.y; }
+  t+=.004; float pt=t,mn=1e9;
+  for(int i=0;i<170;i++){ vec3 p=ro+rd*t; if(t>tM) return 1e9;
+    float r=length(p.xz);
+    if(r>11.8&&dot(p.xz,rd.xz)>0.){ float tp=-ro.y/rd.y; return rd.y*med<-1e-6&&tp>.01?tp:1e9; }
+    if(med>0.?(p.y>yMax&&rd.y>=0.):(p.y<yMin&&rd.y<=0.)) return 1e9;
+    float d=map(p)*med;
+    if(d<0.){ float a=pt,b=t; for(int j=0;j<9;j++){ float m=.5*(a+b); if(map(ro+rd*m)*med<0.) b=m; else a=m; } return b; }
+    pt=t; t+=max(d*mix(.42,.8,smoothstep(3.5,6.,r)),.0025+.0004*t); }
+  return t; }
+vec3 env(vec3 ro,vec3 rd){ // 摄影棚：背后一片渐变光，三块柔光箱
+  float f=smoothstep(-.2,.8,rd.z),e=rd.y-.07; float g=exp(-(rd.x*rd.x*7.+e*e*16.))*f, g2=exp(-(rd.x*rd.x*22.+e*e*60.))*f;
+  vec3 c=vec3(.005,.011,.020)+vec3(.045,.19,.31)*g+vec3(.42,.52,.54)*g2;
+  c+=vec3(1.,.95,.88)*7.*softbox(ro,rd,vec3(-9.,5.,1.),normalize(vec3(-1,.35,.1)),vec3(0,0,1),vec2(1.7,3.6),.25);
+  c+=vec3(.75,.9,1.)*4.*softbox(ro,rd,vec3(10.,4.5,3.),normalize(vec3(1,.3,.3)),normalize(vec3(-.3,0,1)),vec2(.9,3.4),.25);
+  c+=vec3(1.,.97,.93)*5.*softbox(ro,rd,vec3(0.,11.,5.),normalize(vec3(0,1,.4)),vec3(1,0,0),vec2(4.5,1.4),.35);
+  return c; }
+const vec3 SIG=vec3(.26,.075,.055);
+vec3 deep(vec3 rd){ float g=exp(-rd.x*rd.x*1.6)*smoothstep(-.6,1.,rd.z); return mix(vec3(.001,.008,.014),vec3(.008,.085,.12),g*smoothstep(-1.1,.3,rd.y)); }
+struct Hit{ float t; int k; vec3 n; vec3 c; float r; };
+Hit isect(vec3 ro,vec3 rd,float med){ Hit h; h.t=1e8;h.k=0;
+  vec2 s=sphere(ro,rd,vec3(0,ballY,0),1.); if(s.x>.002&&s.x<h.t){h.t=s.x;h.k=2;h.c=vec3(0,ballY,0);h.r=1.;}
+  if(med>0.&&nD>0) for(int i=0;i<nD;i++){ vec2 q=sphere(ro,rd,drops[i].xyz,drops[i].w); if(q.x>.002&&q.x<h.t){h.t=q.x;h.k=3;h.c=drops[i].xyz;h.r=drops[i].w;} }
+  float w=water(ro,rd,med,min(h.t,200.)); if(w<h.t){h.t=w;h.k=1;}
+  if(h.k==1){ vec3 p=ro+rd*h.t; h.n=length(p.xz)>11.8?vec3(0,1,0):nrm(p); if(dot(h.n,rd)>0.) h.n=-h.n; }
+  else if(h.k>1) h.n=(ro+rd*h.t-h.c)/h.r;
+  return h; }
+// 处理一次表面：refl=true 走反射，否则折射（玻璃球和水滴内部走完再出来）
+void bounce(inout vec3 ro,inout vec3 rd,inout float med,inout vec3 T,Hit h,bool refl){
+  vec3 p=ro+rd*h.t; float n1=med>0.?1.:1.33;
+  if(refl){ rd=reflect(rd,h.n); ro=p+h.n*.004; return; }
+  if(h.k==1){ float n2=med>0.?1.33:1.; vec3 q=refract(rd,h.n,n1/n2); if(dot(q,q)<.1){rd=reflect(rd,h.n);ro=p+h.n*.004;return;} rd=q; ro=p-h.n*.006; med=-med; return; }
+  float ng=h.k==2?1.52:1.33; vec3 d=refract(rd,h.n,n1/ng); if(dot(d,d)<.1){rd=reflect(rd,h.n);ro=p+h.n*.004;return;}
+  for(int i=0;i<4;i++){ float t=-2.*dot(p-h.c,d); p+=d*t; if(h.k==2) T*=exp(-vec3(.035,.012,.016)*t); vec3 n=(p-h.c)/h.r; p=h.c+n*h.r;
+    float m2=h.k==2?(map(p)<0.?-1.:1.):1.; float no=m2>0.?1.:1.33; float F=fresnel(dot(d,n),ng,no);
+    if(rnd()<F&&i<3){ d=reflect(d,-n); continue; }
+    vec3 q=refract(d,-n,ng/no); if(dot(q,q)<.1){ d=reflect(d,-n); continue; }
+    rd=q; ro=p+n*.004; med=m2; return; }
+  T=vec3(0); }
+vec3 path(vec3 ro,vec3 rd,float med,vec3 T){ vec3 L=vec3(0);
+  for(int b=0;b<7;b++){ Hit h=isect(ro,rd,med);
+    if(med<0.){ vec3 a=exp(-SIG*min(h.t,60.)); L+=T*deep(rd)*(1.-a); T*=a; }
+    if(h.k==0){ if(med>0.) L+=T*env(ro,rd); return L; }
+    float n1=med>0.?1.:1.33,n2=h.k==1?(med>0.?1.33:1.):h.k==2?1.52:1.33; float F=fresnel(abs(dot(rd,h.n)),n1,n2);
+    bounce(ro,rd,med,T,h,rnd()<F); if(max(T.x,max(T.y,T.z))<.004) return L; }
+  return L; }
+// 首次命中时反射、折射两条路都走，之后按概率选一条：噪点少很多
+vec3 radiance(vec3 ro,vec3 rd){
+  Hit h=isect(ro,rd,1.); vec3 L;
+  if(h.k==0) L=path(ro,rd,1.,vec3(1)); else { float F=fresnel(abs(dot(rd,h.n)),1.,h.k==2?1.52:1.33);
+    vec3 r1=ro,d1=rd,T=vec3(F); float md=1.; bounce(r1,d1,md,T,h,true); L=path(r1,d1,md,T);
+    r1=ro;d1=rd;T=vec3(1.-F);md=1.; bounce(r1,d1,md,T,h,false); L+=path(r1,d1,md,T); }
+  return L; }
+</script>
+<script>
+const DUR=9;
+// ---------- 物理（长度单位=球半径，时间=慢放后的秒，重力 G=1） ----------
+const rn=RT.random(11),rr=(a,b)=>a+(b-a)*rn(),cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
+const G=1,V0=5;
+// 时间映射：下落接近正常速度，触水瞬间放到最慢，之后慢慢恢复
+const rate=T=>T<1.15?1:1-.42*ss(1.12,1.4,T)+.42*ss(3.3,5,T)*1.05;
+const TA=[-1.38];for(let i=1;i<=DUR*200+40;i++)TA.push(TA[i-1]+rate(i/200)/200);
+const tauOf=T=>{const x=cl(T,0,DUR+.1)*200,i=Math.floor(x);return TA[i]+(TA[i+1]-TA[i])*(x-i)};
+const Tof=tau=>TA.findIndex(v=>v>=tau)/200;
+// 触水前自由落体，之后阻力减速到沉降速度
+const ballY=t=>t<0?1-V0*t-.5*G*t*t:(()=>{const vt=1.25,k=1.5;return 1-(vt*t+(V0-vt)/k*(1-Math.exp(-k*t)))})();
+// 水面波：重力-毛细波色散关系 w²=gk+σk³，对冲击做 Hankel 展开
+const J0=x=>{if(x<8){const y=x*x;return(57568490574+y*(-13362590354+y*(651619640.7+y*(-11214424.18+y*(77392.33017-y*184.9052456)))))/(57568490411+y*(1029532985+y*(9494680.718+y*(59272.64853+y*(267.8532712+y)))))}const z=8/x,y=z*z,q=x-.785398164;return Math.sqrt(.636619772/x)*(Math.cos(q)*(1+y*(-.001098628627+y*2.734510407e-5))-z*Math.sin(q)*(-.01562499995+y*.0001430488765))};
+const NK=260,NR=1024,DK=11/NK,Km=[],Om=[],Sp=[],Jm=new Float32Array(NK*NR);
+for(let i=0;i<NK;i++){const k=(i+.5)*DK;Km[i]=k;Om[i]=Math.sqrt(G*k+.03*k**3);Sp[i]=(Math.exp(-k*k*.30)+.03*Math.exp(-k*k*.03))*k*k*DK;for(let j=0;j<NR;j++)Jm[i*NR+j]=J0(k*(j+.5)/NR*18)}
+const AMP=2.9,rad=new Float32Array(NR);
+function waves(t){rad.fill(0);if(t<=0)return;for(let i=0;i<NK;i++){const c=-AMP*(1-.66*ss(1.3,3,t))*Sp[i]*Math.sin(Om[i]*t)/Om[i]*Math.exp(-(.012*Km[i]**2+.05)*t);for(let j=0,o=i*NR;j<NR;j++)rad[j]+=c*Jm[o+j]}
+  for(let j=0;j<NR;j++)if(rad[j]>0)rad[j]=.8*(1-Math.exp(-rad[j]/.8))} // 线性波会高估隆起，压缩波峰
+// 水冠：抛体运动的薄水膜，边缘不均匀地长出指状突起
+const FN=27,FG=[...Array(FN)].map((_,i)=>({a:(i+rr(-.3,.3))/FN*6.2832,h:.05+.62*rn()**1.7,w:rr(.03,.075),g:rr(-.1,.13)})),cr=new Float32Array(2048);
+const VC=1.85,crownH=t=>t<.03?0:Math.max(0,(VC*(t-.03)-.5*G*(t-.03)**2)*1.0)*ss(3.75,2.7,t),crownR=t=>1.0+.98*Math.sqrt(Math.max(t,0))*(1-.05*t),leanF=t=>.66-.2*Math.min(t,3);
+function crown(t){const grow=ss(.1,1.5,t);for(let j=0;j<1024;j++){const a=j/1024*6.283185;let h=.80+.10*Math.sin(a*2+.6)+.06*Math.sin(a*5+2)+.03*Math.sin(a*11+t),g=.05*Math.sin(a*3+1)+.025*Math.sin(a*8);for(const f of FG){let d=Math.abs(a-f.a+Math.PI*6)%6.283185;d=Math.min(d,6.283185-d);const e=Math.exp(-((d/f.w)**2));h+=f.h*grow*e;g+=f.g*e*grow}cr[j*2]=h;cr[j*2+1]=g}}
+// 水滴：从指尖甩出，纯抛体；落水时激起小波纹
+const D=[];
+function emit(te,a,k,vu,vo,r){const h=crownH(te)*k,R=crownR(te)+leanF(te)*h+.1*h*h;const vy=(VC-G*te)*k+vu,vr=.45/Math.sqrt(te+.05)+vo;const y0=h;const tl=te+vy/G+Math.sqrt(vy*vy/G/G+2*y0/G);D.push({te,a,R,y0,vy,vr,r,tl})}
+for(const f of FG){const n=1+Math.floor(rr(0,2.99));for(let i=0;i<n;i++)emit(rr(.35,1.9),f.a+rr(-.03,.03),.86+f.h*.9,rr(.05,.55),rr(-.1,.35),rr(.04,.105))}
+for(let i=0;i<34;i++)emit(rr(.05,.3),rr(0,6.2832),1,rr(.1,1.25),rr(.1,1.1),rr(.015,.045));
+// 空腔回弹的中心射流
+const TJ=2.35,VJ=2.3,jet=t=>t<TJ?0:Math.max(0,VJ*(t-TJ)-.5*G*(t-TJ)**2);
+const J1={te:TJ+1.0,y0:jet(TJ+1)+.12,vy:VJ-1+.42,r:.17},J2={te:TJ+1.35,y0:jet(TJ+1.35)+.1,vy:VJ-1.35+.3,r:.1};
+for(const j of[J1,J2])D.push({te:j.te,a:j===J1?.4:2.2,R:.02,y0:j.y0,vy:j.vy,vr:.05,r:j.r,tl:j.te+j.vy+Math.sqrt(j.vy**2+2*j.y0)-.3});
+window.__events={contact:Tof(0),jet:Tof(TJ),drops:D.filter(d=>Tof(d.tl)>0).map(d=>({T:Tof(d.tl),r:d.r}))};
+const dA=new Float32Array(480),rA=new Float32Array(480);D.forEach((d,i)=>{const x=d.R+d.vr*(d.tl-d.te);rA.set([Math.cos(d.a)*x,Math.sin(d.a)*x,d.tl,Math.min(.5*d.r,.05)],i*4)});
+
+let pH,tR,tC,tH;
+RT.run({
+  size:[1920,1080],duration:DUR,spp:40,focal:2.05,aperture:.04,maxLight:2.4,exposure:1.12,bloom:.22,
+  glsl:document.getElementById("scene").textContent,
+  setup(rt){pH=rt.program(document.getElementById("height").textContent);tR=rt.texture(1024,1,1,{linear:false});tC=rt.texture(1024,1,2,{repeat:true});tH=rt.texture(2048,2048,1)},
+  frame(T,rt){
+    const t=tauOf(T);waves(t);crown(t);let hm=0,hn=0;for(const v of rad){hm=Math.max(hm,v);hn=Math.min(hn,v)}
+    let k=0;for(const d of D){const s=t-d.te;if(s<0||t>d.tl+.1)continue;const x=d.R+d.vr*s,y=d.y0+d.vy*s-.5*G*s*s;dA.set([Math.cos(d.a)*x,y,Math.sin(d.a)*x,d.r*ss(0,.12,s)+.001],k++*4)}
+    rt.upload(tR,rad);rt.upload(tC,cr);
+    rt.pass(pH,tH,{rad:{tex:tR},tau:t,rings:{vec4s:rA},nR:{int:D.length}});
+    const hc=crownH(t),jh=jet(t),o=-.16+.034*T,ds=12.6-.16*T;
+    return{cam:[Math.sin(o)*ds,2.75-.05*T,-Math.cos(o)*ds],tgt:[0,.78,0],uniforms:{H:{tex:tH},C:{tex:tC},ballY:ballY(t),Hc:hc,Rc:crownR(t),lean:leanF(t),jetH:jh,jetR:.34*ss(0,.5,jh),
+      yMax:Math.max(hm+.12,hc*1.75+.2,jh>0?jh+.35:0,.15),yMin:hn-.15-(hc>0?.3:0)-(jh>0?.5:0),drops:{vec4s:dA},nD:{int:k}}};
+  },
+});
+</script>
+</body>
+</html>

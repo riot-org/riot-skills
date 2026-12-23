@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8" />
+<title>布光色板</title>
+<style>
+  body { margin: 0; background: #000 }
+  #label { position: absolute; left: 2.2%; top: 3.5%; z-index: 2; color: #fff; font: 600 30px/1.2 "PingFang SC", sans-serif; text-shadow: 0 1px 6px #000a }
+  #label small { font: 500 20px Menlo, monospace; opacity: .7; margin-left: 12px }
+</style>
+<body>
+<div id="label"></div>
+<script src="rt.js"></script>
+<script src="materials.js"></script>
+<script src="lights.js"></script>
+<!-- 布光色板：同一组物体，每 1 秒换一套灯。第 i 套在 i + 0.5 秒。渲染：render.cjs lighting.html --stills 0.5,1.5,2.5,... -->
+<script>
+  const NAMES = Object.keys(RT.RIGS);
+  const scene = `
+vec3 boxP(vec3 p){ p-=vec3(1.95,.72,.35); float c=cos(.5),s=sin(.5); p.xz=mat2(c,s,-s,c)*p.xz; return p; }
+vec2 map(vec3 p){ vec2 d=vec2(p.y,0.);
+  float s=length(p-vec3(0.,1.02,0.))-1.; if(s<d.x) d=vec2(s,1.);
+  vec3 q=p-vec3(-2.05,.86,.35); q.xz=mat2(.82,.57,-.57,.82)*q.xz; float r=length(vec2(length(q.xy)-.62,q.z))-.22; if(r<d.x) d=vec2(r,2.);
+  q=abs(boxP(p))-.60; float b=length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-.11; if(b<d.x) d=vec2(b,3.);
+  q=p-vec3(.95,.36,-1.25); s=length(q)-.35; if(s<d.x) d=vec2(s,4.);
+  return d; }
+Mat material(float id,vec3 p,vec3 n){ if(id<.5) return plastic(vec3(.30),.22); if(id<1.5) return velvetPaint(vec3(.62,.60,.57)); if(id<2.5) return gold(p-vec3(-2.05,.86,.35)); if(id<3.5) return leather(boxP(p)); return glass(); }`;
+  RT.run({ size: [1280, 720], duration: NAMES.length, spp: 128, shutter: 0, focal: 1.75, aperture: 0.02, maxLight: 4, fade: [0, 0], glsl: RT.MATERIALS + RT.LIGHTS + scene,
+    frame: (t) => ({ cam: [0, 2.3, -7.6], tgt: [0, 0.95, 0], uniforms: RT.rig(NAMES[Math.min(NAMES.length - 1, Math.floor(t))]) }) });
+  // 左上角标出名字
+  const TEXT = NAMES.map((n) => `${RT.RIGS[n].say.split("：")[0]}<small>${n}</small>`), seek = window.__seek;
+  window.__seek = async (t) => { document.getElementById("label").innerHTML = TEXT[Math.min(TEXT.length - 1, Math.floor(t))]; await seek(t); };
+</script>
+</body>
+</html>

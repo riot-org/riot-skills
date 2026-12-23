@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8" />
+<title>户外世界色板</title>
+<style>
+  body { margin: 0; background: #000 }
+  #label { position: absolute; left: 2.2%; top: 3.5%; z-index: 2; color: #fff; font: 600 30px/1.2 "PingFang SC", sans-serif; text-shadow: 0 1px 6px #000a }
+  #label small { font: 500 20px Menlo, monospace; opacity: .7; margin-left: 12px }
+</style>
+<body>
+<div id="label"></div>
+<script src="rt.js"></script>
+<script src="world.js"></script>
+<!-- 户外色板：每 1 秒一个场景，第 i 个在 i + 0.5 秒。找接近的，把参数抄到 landscape.html 里改。渲染：render.cjs world.html --stills 0.5,1.5,... -->
+<script>
+  const SCENES = [
+    { name: "雪山日出", cam: [0, 6.5, -34], tgt: [3, 4.2, 0], w: { terrain: "alps", sun: [-78, 9], snow: 2, clouds: 0.25, cloudBase: 26, godrays: 0.3 } },
+    { name: "雪山云海", cam: [22, 7, -30], tgt: [14, 4.4, 0], w: { terrain: "alps", sun: [-70, 18], fog: 1, fogTop: 2.2, snow: 1.5 } },
+    { name: "针叶林晨雾", cam: [0, 3.2, -14], tgt: [0, 1.2, 0], w: { terrain: "hills", sun: [68, 15], trees: 0.9, fog: 0.8, fogTop: 1.8, godrays: 0.8 } },
+    { name: "丘陵白云", cam: [4, 4.6, -20], tgt: [0, 2.2, 0], w: { terrain: "hills", sun: [-105, 42], trees: 0.35, clouds: 0.5 } },
+    { name: "沙丘黄昏", cam: [0, 4.6, -14], tgt: [0, 2, 0], w: { terrain: "dunes", sun: [-93, 15], haze: 1.6 } },
+    { name: "峡谷台地", cam: [-10, 6, -34], tgt: [-4, 3.4, 0], w: { terrain: "canyon", sun: [-110, 24], clouds: 0.3 } },
+    { name: "热带海岛", cam: [2, 4.2, -24], tgt: [2, 0.4, 0], w: { terrain: "islands", sun: [120, 48], clouds: 0.38 } },
+    { name: "海上日落", cam: [0, 1.0, 0], tgt: [0, 0.95, 6], w: { terrain: "ocean", sun: [6, 4], waves: 0.6, clouds: 0.4, haze: 1.4 } },
+    { name: "暴风雨海面", cam: [0, 1.3, 0], tgt: [0, 1.0, 6], w: { terrain: "ocean", sun: [40, 28], waves: 1.4, clouds: 1, rain: 0.8, fog: 0.25, fogTop: 5, expo: 0.62 } },
+    { name: "雪原极光", cam: [-16, 3.6, -30], tgt: [-12, 9.5, 0], w: { terrain: "alps", sun: [150, 28], night: 1, aurora: 1, snow: -2, expo: 1.2 } },
+    { name: "月面", cam: [0, 4.2, -18], tgt: [0, 1.6, 0], w: { terrain: "moon", sun: [-75, 13] } },
+    { name: "火山夜", cam: [0, 5.5, -27], tgt: [0, 4.4, 0], w: { terrain: "volcano", sun: [140, 24], night: 1, fog: 0.12, fogTop: 4 } },
+  ];
+  RT.run({ size: [1280, 720], duration: SCENES.length, spp: 64, shutter: 0, focal: 1.5, aperture: 0, maxLight: 8, exposure: 1.1, vignette: 0.45, fade: [0, 0], glsl: RT.WORLD,
+    frame(t) { const s = SCENES[Math.min(SCENES.length - 1, Math.floor(t))]; return { cam: s.cam, tgt: s.tgt, uniforms: RT.world({ time: 20 + t, ...s.w }) }; } });
+  // 左上角标出名字
+  const TEXT = SCENES.map((s) => `${s.name}<small>${s.w.terrain}</small>`), seek = window.__seek;
+  window.__seek = async (t) => { document.getElementById("label").innerHTML = TEXT[Math.min(TEXT.length - 1, Math.floor(t))]; await seek(t); };
+</script>
+</body>
+</html>

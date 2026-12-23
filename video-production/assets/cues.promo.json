@@ -1,6 +1,7 @@
 {
   "_comment": "48 秒产品宣传片，有冲劲。画面里功能轮播每 2.45s 切一次，所以 bar=2.45（≈98 BPM），anchor 取轮播开始的 18.6s。",
   "duration": 48,
+  "genre": "tech",
   "bar": 2.45,
   "anchor": 18.6,
   "progression": ["Am", "F", "C", "G"],

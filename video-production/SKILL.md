@@ -1,6 +1,6 @@
 ---
 name: video-production
-description: 用代码做视频的完整方法：定目标、写分镜、动效与转场、配乐卡点、旁白字幕、渲染质检。画面用 HTML 时间轴动画逐帧渲染，或用 ffmpeg 剪辑已有素材；配乐可代码合成。宣传片、产品介绍、演示教程、数据动画、竖屏短视频、照片回顾、片头 Logo、文字动画、GIF，以及剪辑拼接、加字幕配乐、改比例、压缩视频都用它；用户只说「做个视频」「剪一下」「弄成动图」也算。
+description: 用代码做视频的完整方法：定目标、写分镜、动效与转场、配乐卡点、旁白字幕、渲染质检。画面用 HTML 时间轴动画逐帧渲染，用光线追踪做写实 3D（材质、布光、产品特写、自然风景），或用 ffmpeg 剪辑已有素材；配乐可代码合成。宣传片、产品介绍、演示教程、数据动画、竖屏短视频、照片回顾、片头 Logo、文字动画、GIF，以及剪辑拼接、加字幕配乐、改比例、压缩视频都用它；用户只说「做个视频」「剪一下」「弄成动图」也算。
 ---
 
 # 视频制作
@@ -21,16 +21,22 @@ description: 用代码做视频的完整方法：定目标、写分镜、动效�
 |---|---|---|
 | `scripts/setup.sh` | 安装依赖到 `~/.cache/video-production` | 第一次用时运行 |
 | `scripts/new.sh <目录>` | 新建视频工程：`video.html`（模板）、`motion.js`、`cues.json`（和模板对应的配乐编排）、两份风格示例 | 第 4 步 |
-| `assets/template.html` | **完整可运行的示例**：7 个场景、6 种转场、所有常用动画。新视频在它上面改 | 第 4 步前**必须完整读一遍** |
+| `assets/template.html` | **完整可运行的示例**：7 个场景、3 种转场、所有常用动画。新视频在它上面改 | 第 4 步前**必须完整读一遍** |
 | `assets/motion.js` | 动画与转场函数库 | 一般不用改 |
 | `scripts/render.cjs` | 渲染：`--check` 转场对照图、`--stills` 静帧、`--timeline` 时间表、默认出 MP4 | 第 6、8 步 |
-| `scripts/music.cjs` | 按配置合成配乐 | 第 7 步 |
+| `scripts/music.cjs` | 按配置作曲并合成配乐：6 种曲风（科技、企业、温暖、木吉他、大片、lofi），可换旋律、可给旁白让位 | 第 7 步 |
 | `references/motion-api.md` | motion.js 每个函数的参数和例子 | 写动画时查 |
 | `references/transitions.md` | **转场手册**：怎么选、每种转场里元素该什么时候进场、常见错误 | 第 3、5 步**必读** |
 | `references/motion-design.md` | 时长、缓动、错峰、排版、配色、安全区的具体数值 | 第 5 步 |
 | `references/formats.md` | 各类视频的结构模板和推荐转场 | 第 3 步 |
 | `references/checklist.md` | 逐项检查清单 | 第 6、8 步**必读** |
 | `references/audio.md` | 配乐、卡点、旁白、字幕、响度 | 第 7 步 |
+| `references/3d.md` | 写实 3D：光线追踪引擎、打光、材质、慢镜头、噪点与耗时 | 走 3D 路线时**必读** |
+| `references/materials.md`、`materials.jpg`、`materials2.jpg` | 72 种物理材质的色板、用法和自定义方法 | 做 3D 近景、产品时**必读** |
+| `references/lighting.md`、`lighting.jpg` | 12 套布光的色板、光影叙事、聚光、窗光、光束 | 做 3D 近景、产品时**必读** |
+| `references/world.md`、`world.jpg` | 天空、云、星空、极光、8 种地形、海、雾、雨雪 | 做户外风景，或把产品放到户外时**必读** |
+| `references/raytracing.md` | 光线追踪原理、降噪、提速、自定义形状、排错 | 要写库里没有的效果或画面出错时 |
+| `assets/3d/` | `rt.js` 引擎，`materials.js`、`lights.js`、`world.js` 三个库，`scene3d.html`（近景）和 `landscape.html`（户外）起步模板，三个色板页面，`splash.html` 玻璃球落水示例 | 走 3D 路线时 |
 | `references/ffmpeg-recipes.md` | 剪辑已有素材、转码、各平台导出参数 | 需要时 |
 | `references/pitfalls.md` | 踩过的坑 | 出现奇怪现象时 |
 
@@ -49,6 +55,7 @@ description: 用代码做视频的完整方法：定目标、写分镜、动效�
 
 - 只有文字、截图、图表、界面 → **HTML 时间轴**（第 3–8 步）。
 - 只是剪辑已有视频（切、拼、加字幕、加音乐、转比例）→ 直接用 `references/ffmpeg-recipes.md`，不用写 HTML。
+- 要写实的立体画面（玻璃、水、金属、产品特写、Logo 立体化，或雪山、沙漠、海、星空这类风景空镜）→ **3D 路线**，先读 `references/3d.md`，再按需要读材质、布光、户外三本手册，建工程用 `new.sh <目录> --3d`。渲染很慢（1080p 每帧几秒），先告诉用户耗时。需要文字和转场时，把渲染好的 3D 片段当视频素材放进时间轴。真人、动物、建筑街景做不真，要如实说。
 - 已有素材 + 需要动态文字和包装 → 素材放进 HTML 时间轴（`<video>` 用 `M.syncVideo`，图片用 `M.kenBurns`）。
 
 ## 第 3 步：写分镜表（写代码之前）
@@ -61,12 +68,12 @@ description: 用代码做视频的完整方法：定目标、写分镜、动效�
 | 2 | s-window | 4.9s | fadeThrough | 浅 | 界面截图 | … | 标题 0.1 → 截图 0.3 → 2.0 起推镜头 |
 
 填表规则：
-1. **时长**：每个场景 = 入场动画时间 + 至少 1.5 秒静止阅读时间 + 转场时间。文字阅读按中文 5 字/秒、英文 3 词/秒算。多数场景 3.5–5 秒；列表类每项 2.4–2.5 秒。
+1. **时长**：每个场景 = 入场动画时间 + 至少 1 秒静止时间 + 转场时间，并且够读完文字。文字阅读按中文 5 字/秒、英文 3 词/秒算。横屏多数场景 3.5–5 秒；列表类每项 2.4–2.5 秒；竖屏快节奏镜头 1–2 秒（见 formats.md）。
 2. **要配乐时，时长取同一个「小节长度」的整数倍**（例如都是 2.45 秒的 2 倍），转场就会落在强拍上。详见 audio.md。
-3. **进入转场**：按 `references/transitions.md` 的选择表选。全片最多 3–4 种转场；深浅背景切换时不要用 crossfade。
+3. **进入转场**：按 `references/transitions.md` 的选择表选。全片 2–4 种转场；深浅背景切换用 fadeThrough，不要用 crossfade / zoom / blur。
 4. **背景**：深、浅交替，不要连续三个场景同色。
 5. **文字**：一个场景一句标题 + 最多一句说明。
-6. **元素入场顺序**：从主到次，间隔 0.1–0.3 秒，全部在 1.5 秒内入场完毕。进入转场是 push / slideOver / wipe / iris 时，主体元素要从转场开始就在画面里（见 transitions.md「空场景」）。
+6. **元素入场顺序**：从主到次，间隔 0.1–0.3 秒，1.5 秒内都开始入场（开场、结尾可放宽到 2 秒）。进入转场是 push / slideOver / wipe / iris 时，主体元素要从转场开始就在画面里（见 transitions.md「空场景」）。
 
 把分镜表给用户看。用户说直接做就不用等。
 
@@ -136,7 +143,7 @@ node "${SKILL_DIR}/scripts/render.cjs" video/video.html --check
 生成 `video/check.png`，上半部分是每个场景的静止帧，下半部分是每个转场 0% / 25% / 50% / 75% / 100% 五帧。**用 Read 工具打开它，对照 `references/checklist.md` 逐项检查**。最常见的问题：
 - 转场 75% 那一帧是空背景 → 新场景的主体入场太晚，改成从 `s.inStart` 开始（transitions.md「空场景」）。
 - 静止帧里元素还是半透明或模糊 → 入场太晚，或者场景太短。
-- 深浅切换的 50% 帧是一片灰 → 换掉 crossfade。
+- 深浅切换的 50% 帧是一片灰 → 换掉 crossfade / zoom / blur，用 fadeThrough。
 - 文字溢出、被裁、和别的元素重叠 → 改 CSS。
 
 要看某几秒的大图：`--stills 3.2,7,12.5`（输出到 `video/stills/`）。
@@ -151,7 +158,9 @@ node "${SKILL_DIR}/scripts/render.cjs" video/video.html --check
 node "${SKILL_DIR}/scripts/render.cjs" video/video.html --timeline   # 打印每个场景、转场的时刻
 # new.sh 已经建好 video/cues.json，它和模板的时间轴一一对应（每条都注明了对应哪个场景、哪个动作）。
 # 按 --timeline 的输出改它：duration、sections 的起止、hits 的时刻。温和风格参考 cues.calm.json
+# 曲风按 audio.md 的表选。你听不到，所以做 2 个版本给用户试听，选定再混
 node "${SKILL_DIR}/scripts/music.cjs" video/cues.json video/music.wav
+node "${SKILL_DIR}/scripts/music.cjs" video/cues.json video/music-b.wav --genre uplift
 ```
 
 然后按 audio.md「不靠耳朵的检查」测响度和波形。你听不到声音，交付时要如实告诉用户。

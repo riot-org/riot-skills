@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8" />
+<title>材质色板</title>
+<style>
+  body { margin: 0; background: #000 }
+  #labels { position: absolute; left: 0; top: 0; z-index: 2; color: #e9edf2; font: 600 15px/1.2 "PingFang SC", sans-serif; text-shadow: 0 1px 4px #000 }
+  #labels div { position: absolute; transform: translate(-50%, 0); text-align: center; white-space: nowrap }
+  #labels small { display: block; font: 500 11px/1.3 Menlo, monospace; opacity: .65 }
+</style>
+<body>
+<div id="labels"></div>
+<script src="rt.js"></script>
+<script src="materials.js"></script>
+<!-- 材质色板：每个球一种预设。挑材质时看它；加了新预设也在这里加一格检查。渲染：render.cjs materials.html --stills 1,3 -->
+<script>
+  const LIST = [
+    // [名字, 显示名, 调用]。q = 以球心为原点的坐标，n = 法线
+    ["gold", "黄金", "gold(q)"], ["copper", "紫铜", "copper(q)"], ["chrome", "镀铬", "chrome()"], ["brushedSteel", "拉丝钢", "brushedSteel(q,n)"],
+    ["hammeredSilver", "锤纹银", "hammeredSilver(q)"], ["anodizedTitanium", "阳极氧化钛", "anodizedTitanium(q)"], ["rustyIron", "锈铁", "rustyIron(q)"], ["carPaint", "金属车漆", "carPaint(q,vec3(.62,.02,.03))"],
+    ["glass", "玻璃", "glass()"], ["tintedGlass", "蓝色玻璃", "tintedGlass(vec3(1.5,.5,.06))"], ["frostedGlass", "磨砂玻璃", "frostedGlass()"], ["diamond", "钻石", "diamond()"],
+    ["soapBubble", "肥皂泡", "soapBubble(q)"], ["ice", "冰", "ice(q)"], ["honey", "蜂蜜", "honey()"], ["redWine", "红酒", "redWine()"],
+    ["milk", "牛奶", "milk()"], ["jade", "翡翠", "jade(q)"], ["wax", "蜡", "wax()"], ["marble", "大理石", "marble(q)"],
+    ["skin", "皮肤", "skin(q)"], ["pearl", "珍珠", "pearl(q)"], ["porcelain", "白瓷", "porcelain(q)"], ["celadon", "开片青瓷", "celadon(q)"],
+    ["wood", "清漆胡桃木", "wood(q)"], ["leather", "皮革", "leather(q)"], ["velvet", "丝绒", "velvet(q,vec3(.30,.03,.10))"], ["fabric", "粗布", "fabric(ballUV(q),vec3(.10,.17,.34),vec3(.62,.60,.54),26.)"],
+    ["carbonFiber", "碳纤维", "carbonFiber(ballUV(q),n)"], ["concrete", "混凝土", "concrete(q)"], ["granite", "抛光花岗岩", "granite(q)"], ["lava", "熔岩", "lava(q)"],
+    ["rubber", "橡胶", "rubber(q)"], ["terracotta", "陶土", "terracotta(q)"], ["snow", "雪", "snow(q)"], ["plastic", "塑料", "plastic(vec3(.9,.42,.03),.12)"],
+    // ---- 第二页（第 3 秒）----
+    ["roseGold", "玫瑰金", "roseGold(q)"], ["goldLeaf", "金箔", "goldLeaf(q)"], ["bronzePatina", "青铜铜绿", "bronzePatina(q)"], ["damascus", "大马士革钢", "damascus(q)"], ["galvanized", "镀锌板", "galvanized(q)"], ["liquidMetal", "液态金属", "liquidMetal(q)"], ["obsidian", "黑曜石", "obsidian(q)"], ["amber", "琥珀", "amber(q)"], ["opal", "欧泊", "opal(q)"],
+    ["turquoise", "绿松石", "turquoise(q)"], ["lapis", "青金石", "lapis(q)"], ["agate", "玛瑙", "agate(q)"], ["terrazzo", "水磨石", "terrazzo(q)"], ["sandstone", "砂岩", "sandstone(q)"], ["blueWhite", "青花瓷", "blueWhite(q)"], ["lacquer", "朱漆", "lacquer(q,vec3(.42,.015,.012))"], ["acrylic", "亚克力", "acrylic(vec3(.98,.25,.45))"], ["silicone", "硅胶", "silicone(vec3(.55,.80,.75))"],
+    ["gummy", "软糖", "gummy(vec3(.35,.85,.12))"], ["holographic", "镭射膜", "holographic(q,n)"], ["glitter", "闪粉", "glitter(q,vec3(.75,.22,.62))"], ["velvetPaint", "哑光喷漆", "velvetPaint(vec3(.16,.30,.42))"], ["oak", "原色橡木", "oak(q)"], ["cork", "软木", "cork(q)"], ["paper", "宣纸", "paper(q)"], ["chocolate", "巧克力", "chocolate(q)"], ["orangePeel", "橙皮", "orangePeel(q)"],
+    ["moss", "苔藓", "moss(q)"], ["silk", "丝绸", "silk(q,n,vec3(.62,.10,.16))"], ["denim", "牛仔布", "denim(ballUV(q))"], ["knit", "毛线", "knit(ballUV(q),vec3(.72,.42,.16))"], ["sand", "沙", "sand(q)"], ["wetAsphalt", "湿沥青", "wetAsphalt(q*1.6,.7)"], ["brick", "红砖", "brick(ballUV(q))"], ["neon", "霓虹", "neon(vec3(1.,.12,.55))"], ["ember", "炭火", "ember(q)"],
+  ];
+  const PER = 36, PAGES = LIST.length / PER;
+  const Q = new URLSearchParams(location.search), COLS = 9, ROWS = PER / COLS, S = 2.5, SZ = 3.75;
+  const scene = `
+uniform float uPage;
+vec3 centre(vec3 p){ vec2 i=clamp(round(p.xz/vec2(${S},${SZ.toFixed(2)})+vec2(${((COLS - 1) / 2).toFixed(1)},${((ROWS - 1) / 2).toFixed(1)})),vec2(0),vec2(${COLS - 1}.,${ROWS - 1}.)); return vec3((i.x-${((COLS - 1) / 2).toFixed(1)})*${S},i.y*${COLS}.+i.x,(i.y-${((ROWS - 1) / 2).toFixed(1)})*${SZ.toFixed(2)}); }
+vec2 map(vec3 p){ vec3 c=centre(p); float d=length(p-vec3(c.x,1.003,c.z))-1.; return p.y<d?vec2(p.y,0.):vec2(d,1.+c.y); }
+Mat material(float id,vec3 p,vec3 n){ if(id<.5){ Mat m=plastic(vec3(.10,.10,.105),.3); m.coat=0.; return m; } vec3 c=centre(p),q=p-vec3(c.x,1.003,c.z); int k=int(id-.5)+int(uPage+.5)*${PER};
+${LIST.map((m, i) => `  if(k==${i}) return ${m[2]};`).join("\n")}
+  return base(); }
+vec3 background(vec3 rd){ return mix(vec3(.035,.033,.032),vec3(.34,.335,.33),smoothstep(-.1,.9,rd.y+.35*rd.z)); }
+int lightCount(){ return 3; }
+void light(int i,out vec3 c,out vec3 u,out vec3 v,out vec3 e){
+  if(i==0){ c=vec3(-15.,11.,-9.); u=vec3(2.5,0.,-4.2); v=vec3(2.4,3.6,1.4); e=vec3(9.,8.5,7.8); }
+  else if(i==1){ c=vec3(0.,11.,11.); u=vec3(11.,0.,0.); v=vec3(0.,1.2,1.5); e=vec3(7.,7.3,8.); }
+  else { c=vec3(16.,8.,-6.); u=vec3(1.2,0.,2.6); v=vec3(-1.6,3.,.7); e=vec3(3.6,4.2,5.4); } }
+float fog(vec3 p){ return 0.; }`;
+  const cam = [0, 31, -27], tgt = [0, 0, -0.75], focal = 2.78;
+  RT.run({ size: [1920, 1080], duration: 2 * PAGES, spp: 192, shutter: 0, focal, aperture: 0, maxLight: 4, vignette: 0.3, bloom: 0.12, fade: [0, 0], glsl: RT.MATERIALS + scene, frame: (t) => ({ cam, tgt, uniforms: { uPage: Math.min(PAGES - 1, Math.floor(t / 2)) } }) });
+  // 标签：放在每个球在画面里的正下方
+  const [W, H] = window.__size, sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), norm = (a) => a.map((v) => v / Math.hypot(...a)), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const f = norm(sub(tgt, cam)), r = norm(cross([0, 1, 0], f)), u = cross(f, r), box = document.getElementById("labels");
+  LIST.forEach(([id, name], all) => {
+    const i = all % PER;
+    const d = sub([((i % COLS) - (COLS - 1) / 2) * S, 1, (Math.floor(i / COLS) - (ROWS - 1) / 2) * SZ], cam), z = dot(d, f);
+    const e = box.appendChild(document.createElement("div"));
+    e.innerHTML = `${name}<small>${id}</small>`;
+    e.style.left = W / 2 + ((dot(d, r) / z) * focal * H) + "px"; e.style.top = H / 2 - (dot(d, u) / z) * focal * H + (1.1 / z) * focal * H + "px";
+    e.dataset.page = Math.floor(all / PER);
+    if (W < 1200) e.style.fontSize = "9px", e.lastChild.style.fontSize = "6px";
+  });
+  const seek = window.__seek;
+  window.__seek = async (t) => { for (const e of box.children) e.style.display = +e.dataset.page === Math.min(PAGES - 1, Math.floor(t / 2)) ? "" : "none"; await seek(t); };
+</script>
+</body>
+</html>

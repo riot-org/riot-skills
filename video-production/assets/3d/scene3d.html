@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8" />
+<title>3D 起步模板</title>
+<style>body { margin: 0; background: #000 }</style>
+<body>
+<script src="rt.js"></script>
+<script src="materials.js"></script>
+<!--
+  3D 起步模板：摄影棚里的三个物体（玻璃球、黄金环、胡桃木块），6 秒环绕镜头。
+  做新画面时只改：① map 里的形状 ② material 里的材质（清单见 references/materials.md）③ light 里的灯 ④ 最下面 frame 里的运动和镜头。
+  单位：1 = 主体半径。y 向上，地面是 y = 0。
+-->
+<script id="scene" type="x-glsl">
+uniform float uSpin, uLift;
+
+mat3 rotY(float a){ float c=cos(a),s=sin(a); return mat3(c,0.,s,0.,1.,0.,-s,0.,c); }
+mat3 rotZ(float a){ float c=cos(a),s=sin(a); return mat3(c,-s,0.,s,c,0.,0.,0.,1.); }
+
+// 每个物体自己的坐标系。形状和材质共用它，纹理才会跟着物体一起动
+mat3 ringRot(){ return rotZ(.35)*rotY(uSpin); }
+mat3 boxRot(){ return rotY(.5-uSpin*.25); }
+vec3 ballP(vec3 p){ return p-vec3(0.,1.+uLift,0.); }
+vec3 ringP(vec3 p){ return ringRot()*(p-vec3(-2.35,1.02,.7)); }
+vec3 boxP(vec3 p){ return boxRot()*(p-vec3(2.3,.76,.5)); }
+
+// ① 形状：返回 (到最近表面的距离, 物体编号)
+vec2 map(vec3 p){
+  vec2 d=vec2(p.y,0.);                                            // 0 地面
+  float s=length(ballP(p))-1.;               if(s<d.x) d=vec2(s,1.); // 1 球
+  vec3 q=ringP(p);
+  float r=length(vec2(length(q.xy)-.74,q.z))-.24; if(r<d.x) d=vec2(r,2.); // 2 环
+  q=abs(boxP(p))-.65;
+  float c=length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-.10; if(c<d.x) d=vec2(c,3.); // 3 圆角方块
+  return d; }
+
+// ② 材质
+Mat material(float id,vec3 p,vec3 n){
+  if(id<.5) return plastic(vec3(.045,.047,.052),.07);  // 深色亮面地台
+  if(id<1.5) return glass();
+  if(id<2.5) return gold(ringP(p));
+  Mat m=wood(boxP(p)); m.bump=m.bump*boxRot(); return m; }  // 凹凸方向要从物体坐标转回世界坐标
+
+// ③ 灯：三块柔光箱。c 中心，u v 两条半边向量，e 亮度
+int lightCount(){ return 3; }
+void light(int i,out vec3 c,out vec3 u,out vec3 v,out vec3 e){
+  if(i==0){ c=vec3(-6.,5.,-2.); u=vec3(.7,0.,-2.2); v=vec3(1.1,1.6,.35); e=vec3(9.,8.6,8.); }        // 左侧主光，略暖
+  else if(i==1){ c=vec3(8.,5.5,.5); u=vec3(.3,0.,1.8); v=vec3(-.8,1.6,.13); e=vec3(4.,4.8,6.); }     // 右侧辅光，偏冷
+  else { c=vec3(0.,7.,3.5); u=vec3(3.4,0.,0.); v=vec3(0.,.55,1.1); e=vec3(7.); } }                    // 顶后方轮廓光
+vec3 background(vec3 rd){ // 背后一片渐变光，镜头这一侧是暖的暗环境
+  float g=exp(-(rd.x*rd.x*3.+(rd.y-.05)*(rd.y-.05)*12.))*smoothstep(-.2,.9,rd.z);
+  return mix(vec3(.13,.115,.10)*(1.-smoothstep(-.6,.4,rd.z))+vec3(.02,.023,.03),vec3(.20,.25,.33),g); }
+float fog(vec3 p){ return p.y<.01?smoothstep(9.,30.,length(p.xz)):0.; } // 地面远处融进背景，看不到地平线
+</script>
+<script>
+  const D = 6;
+  RT.run({
+    size: [1920, 1080],
+    duration: D,
+    spp: 64,
+    focal: 1.9,
+    aperture: 0.035,
+    glsl: RT.MATERIALS + document.getElementById("scene").textContent,
+    // ④ 每帧的运动和镜头，只由 t 决定
+    frame(t) {
+      const a = -0.35 + 0.7 * RT.smooth(0, D, t); // 镜头从左绕到右
+      const r = 9.4 - 0.9 * RT.smooth(0, D, t); // 同时慢慢推近
+      return {
+        cam: [Math.sin(a) * r, 2.5, -Math.cos(a) * r],
+        tgt: [0, 0.95, 0],
+        uniforms: { uSpin: t * 0.55, uLift: 0.12 + 0.1 * Math.sin(t * 1.6) },
+      };
+    },
+  });
+</script>
+</body>
+</html>

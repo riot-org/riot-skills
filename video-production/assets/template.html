@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>视频</title>
     <!--
-      这是一个能直接渲染的完整示例（约 37 秒，7 个场景，用到了 6 种转场和所有常用动画）。
+      这是一个能直接渲染的完整示例（约 37 秒，7 个场景，3 种转场，用到了所有常用动画）。
       做新视频时：保留 <script src="motion.js"> 和最下面的 M.run，按分镜表改场景的 HTML 和 render 函数。
       所有可调的数值说明见 references/motion-api.md 和 references/transitions.md。
     -->
@@ -268,7 +268,7 @@
           {
             id: "s-quote",
             bars: 2,
-            transition: "flash", // 金句前的重音转场，配音乐 impact
+            transition: { type: "fadeThrough", color: "#111211" }, // 浅 → 深，淡到新场景的背景色；夹在 push 和 wipe 两个大动作之间，让观众喘口气
             render(lt) {
               M.stagger(M.split($("#q-line1")), lt, 0.15, 0.06, { preset: "rise", dist: 30 });
               M.enter($("#q-line2"), lt, 1.3, "blur");
@@ -292,9 +292,9 @@
           {
             id: "s-demo",
             bars: 2,
-            transition: "zoom", // 浅 → 深，穿过去的感觉
+            transition: { type: "fadeThrough", color: "#111211" }, // 浅 → 深。不要用 zoom / crossfade：两个场景半透明叠加会发灰、叠字
             render(lt, s) {
-              // zoom 是新场景从 0.85 放大淡入：主体跟着一起进来更连贯，所以左侧标题从 s.inStart 就在
+              // 左侧标题从 s.inStart 就在：色层一褪去就能看到，不会先露出一块空背景
               M.enter($("#d-left"), lt, s.inStart, "none", { extra: { yp: -50 } }); // 原本靠 translateY(-50%) 居中，必须用 extra 保留，否则会跳位
               M.enter($("#d-dialog"), lt, 0.1, "pop");
               const CLICK = 2.3;
@@ -307,7 +307,7 @@
               const done = M.after(lt, CLICK);
               $("#d-status").style.color = done ? "#62c554" : "#f5be4f";
               $("#d-status span").textContent = done ? "已确认" : "等待确认";
-              M.typewriter($("#d-result"), "✓ build finished in 2.1s", lt, CLICK + 0.25, 22);
+              M.typewriter($("#d-result"), "✓ build finished in 2.1s", lt, CLICK + 0.25, 26);
             },
           },
           {
@@ -338,7 +338,7 @@
         tl.render(t);
         // 常驻元素：开场结束后出现在左上角，结尾场景前淡出
         const brandIn = M.prog(t, tl.at("s-window") + 0.3, 0.6);
-        const brandOut = M.prog(t, tl.at("s-outro") - 0.6, 0.4);
+        const brandOut = M.prog(t, tl.at("s-outro") - 0.4, 0.4);
         M.set($("#brand"), { o: brandIn * (1 - brandOut), y: (1 - brandIn) * -20 });
         // 深色场景上品牌字是白的
         const onDark = ["s-title", "s-quote", "s-demo"].includes(tl.current(t));
