@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""基于风险预算的仓位测算（对应 SKILL.md 第 5 节）。只输出研究用的测算，不下单。
+"""基于风险预算的仓位测算（SKILL.md 第 8 步）。只输出研究用的测算，不下单。
 
 用法:
-    python3 scripts/position_size.py --equity 1000000 --entry 42.5 --stop 39.0
+    python3 scripts/position_size.py --equity 1000000 --entry 42.5 --stop 39.0 --code 600519.SH
     python3 scripts/position_size.py --equity 1000000 --entry 42.5 --atr 1.26 --atr-mult 2.5 \\
-        --board gem --avg-amount 1.1e9 --industry-weight 0.12 [--format json|md]
+        --code 300750.SZ --avg-amount 1.1e9 --industry-weight 0.12 [--format json|md]
+
+给了 --code（和 --name）就自动识别板块和涨跌幅限制；也可以用 --board 手工指定。
 
 逻辑:
     股数 = min(风险预算 / 每股风险, 单股权重上限, 行业剩余额度, 流动性上限)，按交易单位取整。
@@ -17,15 +19,17 @@ from __future__ import annotations
 import argparse
 import math
 
-from _common import dump_json, fmt_num, fmt_pct
+from _common import board_of, dump_json, fmt_num, fmt_pct
 
 BOARDS = {  # 涨跌幅限制, 最小申报, 递增单位
     "main": (0.10, 100, 100, "沪深主板"),
     "gem": (0.20, 100, 100, "创业板"),
     "star": (0.20, 200, 1, "科创板"),
     "bse": (0.30, 100, 1, "北交所"),
-    "st": (0.05, 100, 100, "ST 主板"),
+    # 主板风险警示股自 2026-07-06 起涨跌幅限制由 5% 调整为 10%（沪深《交易规则（2026 年修订）》）
+    "st": (0.10, 100, 100, "沪深主板（风险警示）"),
 }
+ST_DAILY_BUY_CAP = 500_000  # 沪深：单日买入单只风险警示股票不得超过 50 万股
 
 
 def round_lot(shares: float, min_lot: int, step: int) -> int:
@@ -42,6 +46,10 @@ def trade_cost(value: float, side: str, a) -> float:
 
 
 def compute(a) -> dict:
+    if a.code and not a.board:
+        info = board_of(a.code, a.name or "")
+        a.board = "st" if info["st"] and info["board"] == "main" else info["board"]
+    a.board = a.board or "main"
     limit, min_lot, step, board_name = BOARDS[a.board]
     stop = a.stop if a.stop is not None else a.entry - a.atr * a.atr_mult
     if stop >= a.entry:
@@ -78,6 +86,9 @@ def compute(a) -> dict:
         warnings.append("仓位受成交额约束，冲击成本可能较大")
     if a.avg_amount and value > a.avg_amount * 0.01:
         warnings.append(f"拟建仓金额占 20 日均成交额 {value / a.avg_amount:.1%}，需分批执行")
+    if a.board == "st" or "ST" in (a.name or "").upper():
+        warnings.append("风险警示股退市风险高，不在本 Skill 的研究范围内"
+                        + (f"；且单日买入不得超过 {ST_DAILY_BUY_CAP:,} 股" if shares > ST_DAILY_BUY_CAP else ""))
 
     return {
         "board": board_name, "price_limit": limit, "entry": a.entry, "stop": stop,
@@ -126,7 +137,9 @@ def main() -> None:
     ap.add_argument("--max-industry", type=float, default=0.25, help="单行业权重上限，默认 25%%")
     ap.add_argument("--avg-amount", type=float, help="20 日均成交额（元）")
     ap.add_argument("--max-participation", type=float, default=0.05, help="建仓金额占日均成交额上限，默认 5%%")
-    ap.add_argument("--board", choices=BOARDS, default="main")
+    ap.add_argument("--board", choices=BOARDS, help="板块；不给则按 --code 识别，都没有按主板")
+    ap.add_argument("--code", help="股票代码（如 300750.SZ），用于识别板块和涨跌幅限制")
+    ap.add_argument("--name", help="股票名称（含 ST 时按风险警示股处理）")
     ap.add_argument("--slippage", type=float, default=0.002, help="单边滑点比例，默认 0.2%%")
     ap.add_argument("--gap-days", type=int, default=2, help="跌停情景天数，默认 2")
     ap.add_argument("--commission", type=float, default=0.00025)

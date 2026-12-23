@@ -1,3 +1,6 @@
 examples/data/
 examples/out/
 __pycache__/
+work/
+reports/
+.DS_Store

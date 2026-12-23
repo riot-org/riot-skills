@@ -1,4 +1,4 @@
-"""分析脚本共用的出图出口：--chart xxx.svg 写 SVG；--chart xxx.png 同时写 SVG 并导出 PNG。"""
+"""分析脚本共用的出图出口：--chart xxx.svg 写 SVG（Riot 直接显示）；--chart xxx.png 另外导出 PNG，只在要发到别处时用。"""
 from __future__ import annotations
 
 import sys

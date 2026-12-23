@@ -1,67 +1,63 @@
-"""组合与排序图表：综合评分堆叠条、行业/个股持仓分布。"""
+"""组合与排序图表：研究优先级堆叠条、行业/个股持仓分布。"""
 from __future__ import annotations
 
 from html import escape
 
-from .base import SERIES, header, legend, svg_doc, text_width
+from .base import VERDICT, header, svg_doc, text_width
 
-
-GROUP_ORDER = [("trend", "趋势", "var(--s1)"), ("quality", "现金流质量", "var(--s2)"),
-               ("valuation", "估值", "var(--s3)"), ("liquidity", "流动性", "var(--s4)"),
-               ("risk", "供给/事件风险", "var(--s5)")]
+GROUP_ORDER = [("trend", "趋势", "var(--s1)"), ("position", "位置", "var(--s3)"), ("quality", "现金流", "var(--s2)"),
+               ("sector", "板块", "var(--s4)"), ("capital", "资金", "var(--s5)"), ("liquidity", "流动性", "var(--s7)")]
 
 
 def scores(res: dict, top: int) -> str:
-    ranked = res["ranked"][:top]
+    """每只候选一行：结论徽章 + 分项得分 × 权重的堆叠条。先按结论档位排，再按总分。"""
+    ranked = (res.get("all") or res.get("ranked") or [])[:top]
     w = res["weights"]
-    W, L, R, row = 760, 150, 70, 30
+    W, L, R, row = 760, 196, 60, 30
     top_y = 78
     H = top_y + row * len(ranked) + 58
     pw = W - L - R
-    body = [f'<text x="16" y="24" class="title">候选股综合评分</text>',
-            f'<text x="16" y="42" class="sub">每段 = 子项得分 × 权重，总长 = 综合分（0~100，仅用于排序）'
-            f'{" · 状态：" + escape(res["regime"]) if res.get("regime") else ""}</text>']
+    body = [f'<text x="16" y="24" class="title">候选股研究优先级</text>',
+            f'<text x="16" y="42" class="sub">先按结论档位排序，同档内按总分；每段 = 分项得分 × 权重（固定刻度，0~100），不是上涨概率</text>']
     lx = 16
     for g, label, c in GROUP_ORDER:
         if g not in w:
             continue
         text = f"{label} {w[g]:.0%}"
-        body.append(f'<rect x="{lx}" y="54" width="10" height="10" rx="2" fill="{c}"/>'
-                    f'<text x="{lx + 14}" y="63">{escape(text)}</text>')
-        lx += 26 + len(text) * 9
+        body.append(f'<rect x="{lx}" y="54" width="10" height="10" rx="2" fill="{c}"/><text x="{lx + 14}" y="63">{escape(text)}</text>')
+        lx += 22 + text_width(text)
     for t in (0, 25, 50, 75, 100):
         gx = L + pw * t / 100
         body.append(f'<line class="grid" x1="{gx:.1f}" x2="{gx:.1f}" y1="{top_y - 4}" y2="{H - 48}"/>'
                     f'<text x="{gx:.1f}" y="{H - 32}" text-anchor="middle">{t}</text>')
     for k, s in enumerate(ranked):
         y = top_y + k * row
-        body.append(f'<text x="{L - 10}" y="{y + 17}" text-anchor="end" class="val">{k + 1}. '
-                    f'{escape(str(s["name"]))} {escape(str(s["code"]))}</text>')
-        total_w = sum(w[g] for g, _, _ in GROUP_ORDER if g in w and s["groups"].get(g) is not None)
+        icon, vcol = VERDICT.get(s.get("conclusion", "无法判断"), VERDICT["无法判断"])
+        body.append(f'<text x="16" y="{y + 17}" style="fill:{vcol};font-weight:700">{icon}</text>'
+                    f'<text x="32" y="{y + 17}" class="val">{escape(str(s["name"])[:6])} {escape(str(s["code"]))}</text>')
+        total_w = sum(w[g] for g, _, _ in GROUP_ORDER if g in w and s["groups"].get(g) is not None) or 1
         cx = L
-        tip = [f'{s["name"]} {s["code"]}（{s.get("industry") or ""}）综合 {s["total"]:.1f}']
+        tip = [f'{s["name"]} {s["code"]}（{s.get("industry") or ""}）{s.get("conclusion", "")}，总分 '
+               + ("—" if s.get("total") is None else f'{s["total"]:.1f}')]
+        if s.get("reason"):
+            tip.append(str(s["reason"]))
+        dim = s.get("conclusion") not in ("优先研究", "观察等待")
         for g, label, c in GROUP_ORDER:
-            v = s["groups"].get(g)
             if g not in w:
                 continue
+            v = s["groups"].get(g)
             if v is None:
                 tip.append(f"{label}：不适用/缺失")
                 continue
             seg = pw * v / 100 * w[g] / total_w
             if seg > 0.5:
-                body.append(f'<rect x="{cx:.1f}" y="{y + 5}" width="{max(seg - 2, 0.5):.1f}" height="16" rx="2" fill="{c}"/>')
+                body.append(f'<rect x="{cx:.1f}" y="{y + 5}" width="{max(seg - 2, 0.5):.1f}" height="16" rx="2" fill="{c}" fill-opacity="{0.35 if dim else 1}"/>')
             cx += seg
             tip.append(f"{label}：{v:.0f} 分 × {w[g] / total_w:.0%}")
-        if s.get("missing"):
-            tip.append("缺失：" + "、".join(s["missing"]))
-        body.append(f'<text x="{cx + 6:.1f}" y="{y + 17}" class="val">{s["total"]:.0f}'
-                    f'{" *" if s.get("missing") else ""}</text>')
+        body.append(f'<text x="{cx + 6:.1f}" y="{y + 17}" class="val">{"—" if s.get("total") is None else format(s["total"], ".0f")}</text>')
         body.append(f'<rect class="hit" x="0" y="{y}" width="{W}" height="{row}"><title>{escape(chr(10).join(tip))}</title></rect>')
-    if any(s.get("missing") for s in ranked):
-        body.append(f'<text x="16" y="{H - 10}" class="sub">* 有缺失数据，缺失项按最差分位计；悬停查看明细</text>')
-    return svg_doc(W, H, body, "候选股综合评分")
-
-
+    body.append(f'<text x="16" y="{H - 10}" class="sub">★ 优先研究　◷ 观察等待　✕ 回避（条形变淡）· 悬停查看分项</text>')
+    return svg_doc(W, H, body, "候选股研究优先级")
 
 
 def allocation(holdings: list[dict], max_weight: float, max_industry: float,

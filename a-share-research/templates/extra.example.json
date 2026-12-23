@@ -1,0 +1,14 @@
+{
+  "_comment": "个股的财务补充信息（虚构示例）。fuyao 的报表没有这些字段，需要时从 F10 或年报摘录后放到 个股目录/extra.json（或 analyze.py stock --extra）。全部可选，没查就不要写。金额单位亿元，比例用小数。",
+  "interest_debt_yi": 6.5,
+  "interest_debt_note": "有息负债 = 短期借款 + 长期借款 + 应付债券 + 一年内到期的非流动负债，取最新年报期末",
+  "deduct_net_profit_yi": 10.4,
+  "audit_opinion": "标准无保留意见",
+  "red_flags": [],
+  "_financial_only": "下面几项只对银行、保险、券商有意义：填了才算核验过监管指标",
+  "core_tier1_ratio": null,
+  "npl_ratio": null,
+  "provision_coverage": null,
+  "solvency_ratio": null,
+  "risk_coverage": null
+}

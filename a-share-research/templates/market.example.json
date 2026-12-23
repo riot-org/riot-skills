@@ -1,13 +1,12 @@
 {
-  "_comment": "示例数值为虚构，仅演示格式。真实分析时从 fuyao MCP 或东方财富兜底取数，缺失写 null。成交额单位：元。",
+  "_comment": "手工市场数据（数值为虚构，仅演示格式）。只在 fuyao 取不到全市场快照/涨跌停时使用：放到 大盘目录/market.json，或用 market_regime.py --input 传入。有 fuyao 原始文件时不需要它。比例用小数，成交额单位元，缺的字段写 null 或删掉，不要填 0。",
   "date": "2026-09-30",
   "breadth": {
-    "pct_above_ma20": 0.38,
     "pct_above_ma60": 0.41,
     "advancers": 1820,
     "decliners": 3240,
-    "new_highs": 46,
-    "new_lows": 118
+    "unchanged": 120,
+    "median_pct": -0.0062
   },
   "turnover": {
     "today": 980000000000,
@@ -16,7 +15,8 @@
   "risk": {
     "limit_up": 52,
     "limit_down": 21,
-    "max_board_height": 4
+    "max_board_height": 4,
+    "seal_rate": 0.68
   },
   "supply": {
     "融资余额 20 日变化": "+1.2%",
@@ -25,8 +25,8 @@
     "近 20 日重要股东减持公告": "126 家"
   },
   "sources": {
-    "breadth": "fuyao-a-share-index，2026-09-30 收盘",
-    "turnover": "fuyao-a-share-index",
-    "risk": "东方财富兜底 https://quote.eastmoney.com/center/gridlist.html#hs_a_board，2026-09-30 15:30 读取"
+    "breadth": "东方财富 https://quote.eastmoney.com/center/gridlist.html#hs_a_board，2026-09-30 15:30 读取",
+    "risk": "东方财富涨停板池，2026-09-30 收盘",
+    "supply": "东方财富数据中心，2026-09-30"
   }
 }

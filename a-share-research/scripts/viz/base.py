@@ -1,7 +1,7 @@
 """图表公共部分：主题色、SVG 外壳、刻度和折线工具。
 
 颜色全部写成 CSS 变量，SVG 跟随系统深浅色；根元素加 data-theme="light|dark" 可强制主题
-（export_png.py 导出图片时用）。分类色顺序固定：s1 蓝、s2 橙、s3 青绿、s4 黄、s5 品红、s7 紫。
+（export_image.py 导出图片时用）。分类色顺序固定：s1 蓝、s2 橙、s3 青绿、s4 黄、s5 品红、s7 紫。
 A 股习惯红涨绿跌：--up / --down。
 """
 from __future__ import annotations

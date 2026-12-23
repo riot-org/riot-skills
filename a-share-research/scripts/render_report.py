@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""把研究结果汇总成 SKILL.md 第 7 节格式的报告：report.md + 自包含的 report.html（内嵌 SVG）。
+"""把研究结果汇总成报告：report.md + 自包含的 report.html（内嵌 SVG 图表）。
 
 用法:
-    python3 scripts/render_report.py report.json --out-dir reports/2026-10-14
+    python3 scripts/analyze.py report --market work/2026-12-07/market work/2026-12-07/300750.SZ ... --out reports/2026-12-07
+    python3 scripts/render_report.py reports/2026-12-07/report.json --out-dir reports/2026-12-07
 
-report.json 结构见 templates/report.example.json。其中 market / scores 以及候选股的
-indicators / cashflow 字段既可以直接写对象，也可以写 JSON 文件路径（相对 report.json）——
-即 market_regime.py / score.py / indicators.py / cashflow_quality.py 的 --format json 输出。
-候选股给了 kline_csv（可选 bench_csv）就会画 K 线图。
+report.json 通常由 analyze.py report 生成（字段说明见 references/data-formats.md；跑一遍 examples/run_demo.sh 可以在
+examples/out/report/report.json 看到完整的例子）：market / sectors / daily / scores 以及
+每只候选的 indicators / cashflow / main_force / resonance 写成相对 report.json 的 JSON 路径，也可以直接内嵌对象。
+候选的结论以 resonance.py 的计算结果为准；report.json 里手工写的结论如果比它更乐观，报告会按计算结果改回并标出。
 """
 from __future__ import annotations
 
@@ -20,13 +21,16 @@ from pathlib import Path
 
 import viz
 from _common import fmt_pct, load_bars, load_series, read_json
+from cashflow_quality import STATUS_LABEL, to_markdown as cashflow_md
 from daily_moves import to_markdown as daily_md
 from main_force import chip_distribution, to_markdown as main_force_md
 from market_regime import to_markdown as regime_md
-from national_team import load_etf, to_markdown as nteam_md
+from national_team import to_markdown as nteam_md
 from resonance import to_markdown as resonance_md
+from sectors import to_markdown as sectors_md
 
 CONCLUSIONS = ("优先研究", "观察等待", "回避", "无法判断")
+TIER = {c: i for i, c in enumerate(CONCLUSIONS)}
 
 
 def _load(value, base: Path):
@@ -40,29 +44,27 @@ def _bullets(items, empty="（未提供）") -> list[str]:
     return [f"- {i}" for i in items] if items else [f"- {empty}"]
 
 
-def gate_conflicts(cands: list[dict], market: dict | None, scores: dict | None, base: Path) -> list[str]:
-    """“优先研究”必须同时满足：市场不在风险收缩、通过现金流和趋势门槛、主力不在出货/下跌、四层共振。"""
+def _body(md: str) -> list[str]:
+    """去掉脚本 Markdown 自带的标题行（报告里另有标题）。"""
+    lines = md.split("\n")
+    return lines[2:] if lines and lines[0].startswith("###") else lines
+
+
+def conclusion_conflicts(cands: list[dict], base: Path) -> list[str]:
+    """手工写的结论不能比 resonance.py 算出来的更乐观。"""
     out = []
-    excluded = {e.get("code"): e.get("reason") for e in (scores or {}).get("excluded", [])}
-    trend_failed = {x["code"]: x["gate_failed"] for x in (scores or {}).get("trend_failed", [])}
     for c in cands:
-        if c.get("conclusion") != "优先研究":
-            continue
-        name = f"{c.get('name', '')} {c['code']}"
-        if market and market.get("regime") == "contraction":
-            out.append(f"{name}：市场处于风险收缩，结论最高为“观察等待”")
-        if c["code"] in excluded:
-            out.append(f"{name}：已被排除（{excluded[c['code']]}），不应进入候选")
-        if c["code"] in trend_failed:
-            out.append(f"{name}：趋势门槛未通过（{'、'.join(trend_failed[c['code']])}）")
-        mf = _load(c.get("main_force"), base)
-        if mf and mf.get("phase") in ("distribution", "markdown"):
-            out.append(f"{name}：主力行为判断为“{mf['phase_label']}”")
         res = _load(c.get("resonance"), base)
+        name = f"{c.get('name', '')} {c['code']}"
+        stated = c.get("conclusion", "无法判断")
         if res is None:
-            out.append(f"{name}：缺少共振检查（大盘/板块/个股/资金），无法确认可以给“优先研究”")
-        elif res.get("max_conclusion") != "优先研究":
-            out.append(f"{name}：共振不足（未共振：{'、'.join(res['missing'])}），结论上限为“{res['max_conclusion']}”")
+            if stated == "优先研究":
+                out.append(f"{name}：没有共振与结论计算结果（resonance），不能给“优先研究”")
+            continue
+        calc = res.get("conclusion") or res.get("max_conclusion")
+        if calc in TIER and TIER.get(stated, 9) < TIER[calc]:
+            why = "；".join(res.get("avoid_reasons") or [w["why"] for w in res.get("wait_reasons") or []][:2])
+            out.append(f"{name}：报告写的是“{stated}”，按规则只能是“{calc}”（{why}）")
     return out
 
 
@@ -74,181 +76,184 @@ def build(report: dict, base: Path, out: Path) -> str:
     charts = out / "charts"
     charts.mkdir(parents=True, exist_ok=True)
 
-    def chart(name: str, svg: str, alt: str) -> list[str]:
-        (charts / name).write_text(svg, encoding="utf-8")
+    def chart(name: str, make, alt: str) -> list[str]:
+        try:
+            (charts / name).write_text(make(), encoding="utf-8")
+        except Exception as e:  # 单张图失败不影响整份报告
+            print(f"警告: 图表 {name} 生成失败：{e}", file=sys.stderr)
+            return []
         return [f"![{alt}](charts/{name})", ""]
 
     cands = report.get("candidates") or []
+    for c in cands:  # 结论以规则计算为准
+        res = _load(c.get("resonance"), base)
+        c["_res"] = res
+        c["_stated"] = c.get("conclusion")
+        if res and res.get("conclusion") in TIER and TIER.get(c.get("conclusion", "无法判断"), 9) < TIER[res["conclusion"]]:
+            c["conclusion"] = res["conclusion"]
+        elif not c.get("conclusion") and res:
+            c["conclusion"] = res.get("conclusion", "无法判断")
     md: list[str] = [f"# {report.get('title', 'A 股研究报告')}", ""]
-    # 速览：一行结论，先给读者答案
     glance = []
     market = _load(report.get("market"), base)
     if market:
-        glance.append(f"市场：**{market['regime_label']}**（置信度 {market['confidence']}）")
+        glance.append(f"市场：**{market['regime_label']}**（置信度 {market['confidence']}"
+                      + (f"，已持续 {market['days_in_state']} 个交易日" if market.get("days_in_state") else "") + "）")
     for verdict in CONCLUSIONS:
         n = sum(c.get("conclusion", "无法判断") == verdict for c in cands)
         if n:
             glance.append(f"{viz.base.VERDICT[verdict][0]} {verdict} {n} 只")
     if glance:
         md += ["> " + " · ".join(glance), ""]
-    daily = _load(report.get("daily"), base)  # daily_moves.py 输出
+    daily = _load(report.get("daily"), base)
     if daily:
-        md += [f"> **今日盘面**：{daily['summary']}", ""]
+        md += [f"> **盘面**（{daily.get('date')}）：{daily['summary']}", ""]
 
-    # 1. 日期与数据时点
+    # 1
     md += ["## 1. 分析日期与数据时点", "",
            f"- 分析日期：{report.get('analysis_date', '未注明')}",
            f"- 行情数据截止：{report.get('data_cutoff', '未注明')}",
-           f"- 财报可用口径：{report.get('financials_as_of', '未注明')}"]
+           f"- 财报口径：{report.get('financials_as_of', '未注明')}"]
     sources = report.get("sources") or []
     if sources:
         md += ["", "| 数据项 | 来源 | 时点 |", "| --- | --- | --- |"]
         md += [f"| {s.get('item', '')} | {s.get('source', '')} | {s.get('as_of', '')} |" for s in sources]
     md.append("")
 
-    # 2. 市场状态
+    # 2
     md += ["## 2. 市场状态", ""]
     if market:
-        md += chart("regime.svg", viz.regime(market), "市场状态")
-        md += regime_md(market).split("\n")[2:]  # 跳过脚本自带的标题行
-        md.append("")
+        md += chart("regime.svg", lambda: viz.regime(market), "市场状态")
+        md += _body(regime_md(market)) + [""]
+        hist = [h for h in market.get("history") or [] if h.get("above_ma60") is not None]
+        if len(hist) >= 20:
+            md += chart("breadth.svg", lambda: viz.breadth_history(hist), "板块广度与基准走势")
     else:
-        md += ["无法判断：未提供市场状态数据。", ""]
-    breadth = report.get("breadth_history")  # market.json（含 history）路径或数组
-    if breadth:
-        hist = _load(breadth, base)
-        hist = hist.get("history", []) if isinstance(hist, dict) else hist
-        if len(hist) >= 2:
-            md += chart("breadth.svg", viz.breadth_history(hist), "市场广度与成交额")
-    sectors = report.get("sectors")  # {"csv": 路径, "columns": {"ret_5d": "近5日", ...}, "sort": 列名}
-    if sectors:
+        md += ["无法判断：没有市场状态数据。", ""]
+    sectors = _load(report.get("sectors"), base)
+    if isinstance(sectors, dict) and sectors.get("sectors"):
+        md += ["### 板块强弱与主线", ""]
+        md += chart("sectors.svg", lambda: viz.sector_table(sectors, 14), "板块强弱")
+        md += _body(sectors_md(sectors, 12)) + [""]
+    elif isinstance(sectors, dict) and sectors.get("csv"):  # 旧格式：行业收益表
         cols = list(sectors["columns"].items())
         with open(base / sectors["csv"], newline="", encoding="utf-8-sig") as f:
-            rows = [{"industry": r["industry"],
-                     **{c: (float(r[c]) if (r.get(c) or "").strip() else None) for c, _ in cols}}
+            rows = [{"industry": r["industry"], **{c: (float(r[c]) if (r.get(c) or "").strip() else None) for c, _ in cols}}
                     for r in csv.DictReader(f)]
-        md += chart("sectors.svg", viz.sector_heatmap(rows, cols, sectors.get("sort"),
-                                                     subtitle=sectors.get("subtitle", "")), "行业涨跌热力图")
+        md += chart("sectors.svg", lambda: viz.sector_heatmap(rows, cols, sectors.get("sort"), subtitle=sectors.get("subtitle", "")), "行业涨跌热力图")
     if daily:
-        md += ["### 当日盘面：拉了什么、砸了什么、意图", ""]
-        md += chart("daily_moves.svg", viz.daily_moves(daily), "盘面复盘")
-        md += daily_md(daily).split("\n")[2:] + [""]
-    nt_cfg = report.get("national_team")  # {"json": national_team.py 输出, "sh_csv", "compare": {名: csv}, "etf": {名: csv}}
+        md += ["### 当日盘面：拉了什么、砸了什么、谁在动", ""]
+        if daily.get("sectors"):
+            md += chart("daily_moves.svg", lambda: viz.daily_moves(daily), "盘面复盘")
+        md += _body(daily_md(daily)) + [""]
+    nt_cfg = report.get("national_team")
     if nt_cfg:
-        nt = _load(nt_cfg["json"], base)
-        md += ["### 国家队行为", ""]
-        if nt_cfg.get("sh_csv") and nt_cfg.get("compare"):
-            compare = {n: load_bars(base / f) for n, f in nt_cfg["compare"].items()}
-            etf = next(((n, load_etf(base / f)) for n, f in (nt_cfg.get("etf") or {}).items()), None)
-            md += chart("national_team.svg", viz.national_team(load_bars(base / nt_cfg["sh_csv"]), compare, etf, nt,
-                                                               nt["days"]), "国家队护盘痕迹")
-        md += nteam_md(nt).split("\n")[2:] + [""]
+        nt = _load(nt_cfg["json"] if isinstance(nt_cfg, dict) and "json" in nt_cfg else nt_cfg, base)
+        md += ["### 稳市资金（国家队）", ""]
+        bench_file = nt_cfg.get("bench_csv") if isinstance(nt_cfg, dict) else None
+        if bench_file and nt.get("window"):
+            md += chart("national_team.svg", lambda: viz.national_team(load_bars(base / bench_file), nt, nt["days"]), "稳市资金痕迹")
+        md += _body(nteam_md(nt)) + [""]
 
-    # 3. 股票池与排除
+    # 3
     uni = report.get("universe") or {}
     scores = _load(report.get("scores"), base)
     md += ["## 3. 股票池与排除规则", "", f"- 范围：{uni.get('scope', '未注明')}"]
     md += [f"- 过滤：{f}" for f in uni.get("filters", [])]
     excluded = (uni.get("excluded") or []) + ((scores or {}).get("excluded") or [])
     if excluded:
-        md += ["", "| 代码 | 名称 | 排除原因 |", "| --- | --- | --- |"]
+        md += ["", "| 代码 | 名称 | 回避 / 排除原因 |", "| --- | --- | --- |"]
         md += [f"| {e.get('code', '')} | {e.get('name', '')} | {e.get('reason', '')} |" for e in excluded]
     md.append("")
 
-    # 4. 候选股表格
+    # 4
     md += ["## 4. 候选股表格", ""]
-    if scores:
-        md += chart("scores.svg", viz.scores(scores, 15), "综合评分")
+    if scores and (scores.get("all") or scores.get("ranked")):
+        md += chart("scores.svg", lambda: viz.scores(scores, 15), "研究优先级")
     with_bars = [c for c in cands if c.get("kline_csv")]
     if len(with_bars) >= 2:
-        bench_c = next((c for c in with_bars if c.get("bench_csv")), None)
-        bench = ("基准", load_bars(base / bench_c["bench_csv"])) if bench_c else None
-        md += chart("performance.svg", viz.performance(
+        bench_file = (report.get("national_team") or {}).get("bench_csv") if isinstance(report.get("national_team"), dict) else None
+        bench_file = bench_file or next((c.get("bench_csv") for c in with_bars if c.get("bench_csv")), None)
+        bench = ("基准", load_bars(base / bench_file)) if bench_file else None
+        md += chart("performance.svg", lambda: viz.performance(
             [(c.get("name") or c["code"], load_bars(base / c["kline_csv"])) for c in with_bars[:6]], bench, 120,
             "候选股区间表现对比"), "区间表现对比")
-    rank = {s["code"]: s for s in (scores or {}).get("ranked", []) + (scores or {}).get("trend_failed", [])}
-    conflicts = gate_conflicts(cands, market, scores, base)
-    md += ["| 代码 | 名称 | 行业 | 趋势 | 相对强度(60日) | 现金流质量 | 估值 | 供给/事件风险 | 综合评分 | 结论 |",
-           "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    rank = {s["code"]: s for s in (scores or {}).get("all", []) or (scores or {}).get("ranked", [])}
+    conflicts = conclusion_conflicts([{**c, "conclusion": c.get("_stated")} for c in cands], base)
+    md += ["| 代码 | 名称 | 板块 | 形态 / 位置 | 60 日超额 | 现金流 | 资金 | 总分 | 结论 |",
+           "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for c in cands:
         ind = _load(c.get("indicators"), base) or {}
         cf = _load(c.get("cashflow"), base) or {}
+        mf = _load(c.get("main_force"), base) or {}
         rs = (ind.get("vs_industry") or ind.get("vs_bench") or {}).get("excess_60d")
-        trend = c.get("trend") or ("—" if not ind else
-                                   ("MA60 上方" if ind.get("checks", {}).get("close_above_ma60") else "MA60 下方")
-                                   + ("、MA60 向上" if ind.get("checks", {}).get("ma60_rising") else "、MA60 走平/向下"))
-        cash = c.get("cashflow_text") or (f"{cf['label']}" + (f"（{cf['score']:.0f}）" if cf.get("score") is not None else "")
-                                          if cf else "—")
+        setup = f"{(ind.get('setup') or {}).get('label', '—')} / {(ind.get('heat') or {}).get('label', '—')}" if ind else "—"
+        cash = STATUS_LABEL.get(cf.get("status"), "未检查").split(" ", 1)[-1] if cf else "未检查"
         total = rank.get(c["code"], {}).get("total")
-        md.append(f"| {c['code']} | {c.get('name', '')} | {c.get('industry', '')} | {trend} | "
-                  f"{c.get('relative_strength') or fmt_pct(rs)} | {cash} | {c.get('valuation', '—')} | "
-                  f"{c.get('supply_risk', '—')} | {'—' if total is None else f'{total:.0f}'} | "
+        md.append(f"| {c['code']} | {c.get('name', '')} | {c.get('industry') or '—'} | {setup} | {fmt_pct(rs)} | {cash} | "
+                  f"{(mf.get('participation') or {}).get('label', '—')} | {'—' if total is None else f'{total:.0f}'} | "
                   f"**{c.get('conclusion', '无法判断')}** |")
     if scores and scores.get("notes"):
         md += [""] + [f"> {n}" for n in scores["notes"]]
     if conflicts:
-        md += ["", "**⚠️ 结论与硬门槛冲突，需修正后再发布：**", ""] + [f"- {c}" for c in conflicts]
+        md += ["", "**⚠️ 手工结论比规则结果更乐观，已按规则结果改回：**", ""] + [f"- {c}" for c in conflicts]
         for c in conflicts:
             print(f"警告: {c}", file=sys.stderr)
     md.append("")
 
-    # 5 & 6. 候选逻辑、观察区间
+    # 5
     md += ["## 5. 候选逻辑", ""]
     for c in cands:
         md += [f"### {c.get('name', '')} {c['code']} — {c.get('conclusion', '无法判断')}", ""]
         slug, name = _slug(c["code"]), c.get("name", "")
         bars = load_bars(base / c["kline_csv"]) if c.get("kline_csv") else None
         ind, cf = _load(c.get("indicators"), base), _load(c.get("cashflow"), base)
-        extra = {"main_force": _load(c.get("main_force"), base), "resonance": _load(c.get("resonance"), base)}
-        md += chart(f"card_{slug}.svg", viz.stock_card({**c, **extra}, bars, ind, cf, rank.get(c["code"])), f"{name} 个股卡片")
+        mf, res = _load(c.get("main_force"), base), c.get("_res")
+        v = _load(c.get("verdict"), base) or c
+        md += chart(f"card_{slug}.svg", lambda: viz.stock_card({**v, "conclusion": c.get("conclusion")}, bars, ind, cf, res, mf), f"{name} 个股卡片")
+        if res:
+            md += _body(resonance_md(res, "")) + [""]
         if bars:
             bench = load_bars(base / c["bench_csv"]) if c.get("bench_csv") else None
-            md += chart(f"kline_{slug}.svg", viz.kline(bars, bench, c.get("chart_days", 120), f"{name} {c['code']}"),
-                        f"{name} K 线")
+            md += chart(f"kline_{slug}.svg", lambda: viz.kline(bars, bench, c.get("chart_days", 120), f"{name} {c['code']}"), f"{name} K 线")
         if c.get("valuation_csv"):
             col = c.get("valuation_column", "pe_ttm")
-            md += chart(f"valuation_{slug}.svg", viz.valuation_band(load_series(base / c["valuation_csv"], col), col,
-                                                                    f"{name} {col} 历史分位"), f"{name} 估值分位")
-        if cf and cf.get("applicable"):
-            md += chart(f"cashflow_{slug}.svg", viz.cashflow(cf), f"{name} 利润与现金流")
-        mf = _load(c.get("main_force"), base)
+            md += chart(f"valuation_{slug}.svg", lambda: viz.valuation_band(load_series(base / c["valuation_csv"], col), col,
+                                                                            f"{name} {col} 历史分位"), f"{name} 估值分位")
+        if cf:
+            if cf.get("applicable") and cf.get("years"):
+                md += chart(f"cashflow_{slug}.svg", lambda: viz.cashflow(cf), f"{name} 利润与现金流")
+            md += [f"**现金流与排雷：{STATUS_LABEL.get(cf.get('status'), '—')}**", ""] + _body(cashflow_md(cf)) + [""]
         if mf:
             if bars:
-                fs = c.get("float_shares")
-                md += chart(f"chips_{slug}.svg", viz.chips(bars, chip_distribution(bars, fs), mf, f"{name} 筹码分布"),
+                md += chart(f"chips_{slug}.svg", lambda: viz.chips(bars, chip_distribution(bars, c.get("float_shares")), mf, f"{name} 筹码分布"),
                             f"{name} 筹码分布")
-            md += [f"**主力行为：{mf['phase_label']}**（置信度 {mf['confidence']}）", ""] + main_force_md(mf, "").split("\n")[2:] + [""]
-        res = _load(c.get("resonance"), base)
-        if res:
-            md += [f"**共振检查：{res['level']}（{res['yes_count']}/4）**", ""] + resonance_md(res, "").split("\n")[2:] + [""]
-        for key, label in (("supports", "支持因素"), ("risks", "主要风险"),
-                           ("to_verify", "待核实"), ("invalidation", "逻辑失效条件")):
+            md += _body(main_force_md(mf, "")) + [""]
+        for key, label in (("supports", "支持因素"), ("risks", "主要风险"), ("to_verify", "待核实"), ("invalidation", "逻辑失效条件")):
             md += [f"**{label}**", ""] + _bullets(c.get(key)) + [""]
-    md += ["## 6. 观察/买入研究区间", "",
-           "> 仅在数据支持时给出技术条件或估值区间，不是确定性预测，不代表实时价格。", ""]
-    md += [f"- {c.get('name', '')} {c['code']}：{c.get('watch_zone') or '数据不足，暂不给出'}" for c in cands]
+    md += ["## 6. 观察 / 买入研究区间", "",
+           "> 只给触发条件和参考价位，不是确定性预测，也不代表实时价格。", ""]
+    md += [f"- {c.get('name', '')} {c['code']}：{c.get('watch_zone') or ('不适用（回避）' if c.get('conclusion') == '回避' else '见上文“等什么”与失效条件')}" for c in cands]
     md.append("")
 
-    # 7. 风险计划
+    # 7
     md += ["## 7. 风险计划", ""]
     plan = report.get("risk_plan") or {}
-    labels = {"position_limits": "仓位限制", "correlation": "组合相关性", "liquidity": "流动性风险",
-              "exit_triggers": "退出触发条件"}
+    labels = {"position_limits": "仓位限制", "correlation": "组合相关性", "liquidity": "流动性风险", "exit_triggers": "退出触发条件"}
     for k, label in labels.items():
         if plan.get(k):
             md += [f"**{label}**", ""] + _bullets(plan[k] if isinstance(plan[k], list) else [plan[k]]) + [""]
-    if plan.get("sizing_md"):  # position_size.py 的 Markdown 输出，或其文件路径
+    if plan.get("sizing_md"):
         sizing = plan["sizing_md"]
         if sizing.endswith(".md") and (base / sizing).is_file():
             sizing = (base / sizing).read_text(encoding="utf-8")
         md += [sizing.replace("### ", "**", 1).replace("\n", "**\n", 1) if sizing.startswith("### ") else sizing, ""]
-    if plan.get("holdings_csv"):  # 拟议/现有持仓 code,name,industry,weight
+    if plan.get("holdings_csv"):
         with open(base / plan["holdings_csv"], newline="", encoding="utf-8-sig") as f:
             hold = [{**r, "weight": float(r["weight"])} for r in csv.DictReader(f)]
-        md += chart("allocation.svg", viz.allocation(hold, plan.get("max_weight", 0.10), plan.get("max_industry", 0.25)),
-                    "组合权重分布")
+        md += chart("allocation.svg", lambda: viz.allocation(hold, plan.get("max_weight", 0.10), plan.get("max_industry", 0.25)), "组合权重分布")
 
-    # 8. 结论
+    # 8
     md += ["## 8. 结论", ""]
     for verdict in CONCLUSIONS:
         names = [f"{c.get('name', '')} {c['code']}" for c in cands if c.get("conclusion", "无法判断") == verdict]
@@ -257,7 +262,7 @@ def build(report: dict, base: Path, out: Path) -> str:
     if report.get("summary"):
         md += ["", report["summary"]]
     md += ["", "---", "",
-           "*本报告仅用于研究与决策辅助，不构成投资建议，不保证收益；所有信号均为概率性证据。*"]
+           "*本报告仅用于研究与决策辅助，不构成投资建议，不保证收益；结论是研究优先级，不是买卖指令。*"]
     return "\n".join(md) + "\n"
 
 
@@ -292,10 +297,11 @@ def md_to_html(md: str, out: Path) -> str:
                             "<tr>" + "".join(f"<td>{_inline(c)}</td>" for c in r) + "</tr>" for r in body)
                         + "</tbody></table></div>")
             continue
-        elif ln.startswith("- "):
+        elif ln.lstrip().startswith("- "):
             items = []
-            while i < len(lines) and lines[i].startswith("- "):
-                items.append(f"<li>{_inline(lines[i][2:])}</li>")
+            while i < len(lines) and lines[i].lstrip().startswith("- "):
+                nested = ' class="sub"' if lines[i].startswith(" ") else ""
+                items.append(f"<li{nested}>{_inline(lines[i].lstrip()[2:])}</li>")
                 i += 1
             html.append("<ul>" + "".join(items) + "</ul>")
             continue
@@ -333,10 +339,13 @@ h1 {{ font-size:26px; margin:0 0 20px; }}
 h2 {{ font-size:19px; margin:40px 0 12px; padding-bottom:6px; border-bottom:1px solid var(--line); }}
 h3 {{ font-size:16px; margin:28px 0 8px; }}
 p, li {{ color:var(--ink-2); }} strong {{ color:var(--ink); }}
+li.sub {{ margin-left:22px; font-size:13px; list-style:circle; }}
 figure {{ margin:12px 0; overflow-x:auto; }} figure svg {{ max-width:100%; height:auto; display:block; }}
 .tbl {{ overflow-x:auto; margin:12px 0; }}
 table {{ border-collapse:collapse; width:100%; font-size:13px; font-variant-numeric:tabular-nums; }}
-th, td {{ border-bottom:1px solid var(--line); padding:7px 10px; text-align:left; white-space:nowrap; }}
+th, td {{ border-bottom:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top; }}
+th, td:first-child {{ white-space:nowrap; }}
+td {{ min-width:3.5em; }}
 th {{ color:var(--ink-2); font-weight:600; background:var(--card); }}
 blockquote {{ margin:12px 0; padding:8px 14px; border-left:3px solid var(--accent); background:var(--card);
   color:var(--ink-2); font-size:13px; }}
