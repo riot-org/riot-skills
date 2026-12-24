@@ -1,5 +1,5 @@
-// 各脚本共用：找依赖、Chrome、ffmpeg。
-// 可用环境变量指定：VIDEO_DEPS（依赖目录）、CHROME_PATH、FFMPEG_PATH
+// 各脚本共用：找依赖、浏览器、ffmpeg。
+// 可用环境变量指定：VIDEO_DEPS（依赖目录）、MEDIA_BROWSER（riot 或 chrome，强制用哪个浏览器）、CHROME_PATH、FFMPEG_PATH
 const path = require("path"), fs = require("fs"), os = require("os"), { spawnSync } = require("child_process");
 const DEPS = process.env.VIDEO_DEPS || path.join(os.homedir(), ".cache", "video-production");
 const die = (m) => { console.error(m); process.exit(1); };
@@ -21,7 +21,24 @@ function findChrome() {
     "/usr/bin/chromium-browser",
     "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
   ].find((p) => p && fs.existsSync(p));
-  return hit || die("找不到 Chrome，设置 CHROME_PATH");
+  return hit || die("没有可用的浏览器：装上 Riot 桌面版或 Google Chrome，也可以设置 RIOT_BROWSER_DIR 或 CHROME_PATH");
+}
+// 开浏览器：优先 Riot 自带的，没有、起不来或放不了 H.264 才用系统 Chrome
+async function launchBrowser() {
+  const { findRiotBrowser, launchRiot } = require("./riot-browser.cjs");
+  const want = process.env.MEDIA_BROWSER || (process.env.CHROME_PATH ? "chrome" : ""), exe = findRiotBrowser();
+  if (want && want !== "riot" && want !== "chrome") die(`MEDIA_BROWSER 只能是 riot 或 chrome，现在是 ${want}`);
+  if (want === "riot" && !exe) die("找不到 Riot 自带的浏览器，设置 RIOT_BROWSER_DIR");
+  if (exe && want !== "chrome") {
+    try {
+      const b = await launchRiot(exe);
+      if (b.h264 || want === "riot") { console.error("浏览器：Riot 内置"); return b; }
+      await closeBrowser(b); console.error("内置浏览器放不了 H.264，改用系统 Chrome");
+    } catch (e) { if (want === "riot") die(`内置浏览器起不来：${e.message}`); console.error(`内置浏览器起不来（${e.message}），改用系统 Chrome`); }
+  }
+  const executablePath = findChrome();
+  console.error(`浏览器：${executablePath}`);
+  return need("puppeteer-core").launch({ executablePath, headless: true, args: ["--allow-file-access-from-files", "--hide-scrollbars", "--autoplay-policy=no-user-gesture-required"] });
 }
 function findFfmpeg() {
   const dir = path.join(DEPS, "node_modules", "@ffmpeg-installer");
@@ -41,4 +58,4 @@ async function closeBrowser(browser) {
   if (p) { p.kill("SIGKILL"); p.unref(); }
   browser.disconnect();
 }
-module.exports = { DEPS, need, findChrome, findFfmpeg, closeBrowser };
+module.exports = { DEPS, need, launchBrowser, findFfmpeg, closeBrowser };

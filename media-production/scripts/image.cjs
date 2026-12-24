@@ -11,8 +11,7 @@
 //   data-transparent：这张图背景透明
 //   data-bleed：这个元素故意超出画板（出血图形），不算溢出
 const path = require("path"), fs = require("fs");
-const { need, findChrome, closeBrowser } = require("./env.cjs");
-const puppeteer = need("puppeteer-core");
+const { launchBrowser, closeBrowser } = require("./env.cjs");
 const args = process.argv.slice(2), VALUED = ["--out", "--only", "--scale", "--format", "--quality", "--at"];
 const opt = (n, d) => { const i = args.indexOf(n); return i > -1 ? args[i + 1] : d; }, has = (n) => args.includes(n);
 const htmlArg = args.find((a, i) => !a.startsWith("--") && !VALUED.includes(args[i - 1]));
@@ -24,10 +23,9 @@ const type = { png: "png", jpg: "jpeg", webp: "webp", pdf: "pdf" }[format];
 if (!type) { console.error("不支持的格式：" + format); process.exit(1); }
 const quality = Number(opt("--quality", 92)), scale = Number(opt("--scale", 2)), transparent = has("--transparent");
 if (transparent && type === "jpeg") { console.error("JPG 不支持透明，改用 png 或 webp"); process.exit(1); }
-const chrome = findChrome();
 
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ["--allow-file-access-from-files", "--hide-scrollbars"] });
+  const browser = await launchBrowser();
   try {
     const page = await browser.newPage();
     page.on("pageerror", (e) => console.error("页面报错：", e.message));
@@ -94,6 +92,9 @@ const chrome = findChrome();
     }
 
     if (type !== "pdf") await page.setViewport({ width: Math.max(1600, box[0]), height: 1200, deviceScaleFactor: scale });
+    // 显卡单边最多 16384 像素：超过后 Chrome 会从头重复画，内置浏览器会卡住
+    const big = type === "pdf" ? [] : report.filter((r) => Math.max(r.w, r.h) * scale > 16384);
+    if (big.length) throw new Error(big.map((r) => `${r.name} 导出是 ${r.w * scale}×${r.h * scale}，单边超过 16384 像素画不出来`).join("；") + `。把 --scale 降到 ${Math.min(...big.map((r) => Math.floor(163840 / Math.max(r.w, r.h)) / 10))} 以下，或者拆成几张`);
     for (const r of report) {
       const file = path.resolve(outIsFile ? out : path.join(out || path.join(dir, "images"), `${r.name}.${format}`));
       fs.mkdirSync(path.dirname(file), { recursive: true });

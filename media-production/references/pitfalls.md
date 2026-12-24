@@ -6,10 +6,10 @@
 - **CSS animation / transition 不能用**：它们按真实时间跑，逐帧 seek 截不到正确状态。所有运动都在 `render(t)` 里由 t 算。GIF、Lottie、`<video>` 自动播放同理，要么手动按 t 控制，要么别用。
 - **随机数会闪**：`Math.random()` 每帧都不一样。用带种子的伪随机，或者预先生成好存起来。
 - **字体和图片没加载完就截图**：渲染前要等 `window.__ready`（`M.run` 会等 `document.fonts.ready`、所有 `<img>` 和 `<video>` 的元数据）。
-- **`<video>` 帧同步**：渲染时视频必须暂停，每帧设 `currentTime` 并等 `seeked` 事件；目标时间和当前时间相同时 `seeked` 不会触发，要先判断。`M.syncVideo` 已经处理。Chromium 不支持 H.264，用 Google Chrome 渲染，或者先把素材转成 VP9 WebM。
+- **`<video>` 帧同步**：渲染时视频必须暂停，每帧设 `currentTime` 并等 `seeked` 事件；目标时间和当前时间相同时 `seeked` 不会触发，要先判断。`M.syncVideo` 已经处理。素材用 H.264 就行：脚本会检查浏览器能不能放，放不了自动换成系统 Chrome。
 - **中文字体回落**：Geist、Inter 这类西文字体没有中文字形，会回落到 PingFang SC。粗细 800/900 在 PingFang 里会显得细一些；行高也不同，胶囊标签里中英混排要设 `line-height: 1.2` 才对齐。
 - **Google Fonts 连不上会拖慢渲染**：模板用 `<link>` 引 Google Fonts，网络不通时每次渲染都要干等几十秒，甚至加载超时，字体也会回落。遇到就删掉那个 `<link>`，改用系统字体，或者把 woff2 放进工程用 `@font-face` 引用。
-- **file:// 读本地素材**：渲染器启动 Chrome 时带了 `--allow-file-access-from-files`，相对路径（如 `../assets/x.png`）才能读到。
+- **file:// 读本地素材**：渲染器启动浏览器时带了 `--allow-file-access-from-files`，相对路径（如 `../assets/x.png`）才能读到。
 - **`filter: blur()` 和大面积阴影很慢**：全屏模糊会让渲染速度降好几倍。模糊只给小元素，或者只在入场的几帧里用（`M.set` 在模糊接近 0 时自动去掉）。
 - **转场时新场景是空的**：push、slideOver、wipe、iris 会把整个新场景搬进来，元素等到分界点之后才入场，观众就会看到一块空背景滑进来。主体要从 `s.inStart` 起就显示。详见 transitions.md。
 - **深浅场景切换发灰**：crossfade、zoom、blur 都会把深色和浅色半透明叠加，中间是一片脏灰。深浅切换用 `fadeThrough`。

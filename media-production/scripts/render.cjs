@@ -15,8 +15,7 @@ const path = require("path");
 const fs = require("fs");
 const { spawn, spawnSync } = require("child_process");
 
-const { need, findChrome, findFfmpeg, closeBrowser } = require("./env.cjs");
-const puppeteer = need("puppeteer-core");
+const { launchBrowser, findFfmpeg, closeBrowser } = require("./env.cjs");
 
 const args = process.argv.slice(2);
 const opt = (name, def) => {
@@ -37,11 +36,7 @@ const audio = opt("--audio");
 const framesDir = opt("--frames");
 
 (async () => {
-  const browser = await puppeteer.launch({
-    executablePath: findChrome(),
-    headless: true,
-    args: ["--allow-file-access-from-files", "--hide-scrollbars", "--autoplay-policy=no-user-gesture-required"],
-  });
+  const browser = await launchBrowser();
   const page = await browser.newPage();
   page.on("pageerror", (e) => console.error("页面报错：", e.message));
   page.on("console", (m) => m.type() === "warn" && console.warn("页面警告：", m.text())); // 如「场景太短」
@@ -153,7 +148,7 @@ const framesDir = opt("--frames");
     if (m && len > total / FPS + 0.1) console.warn(`注意：音频 ${len.toFixed(2)}s 比画面 ${(total / FPS).toFixed(2)}s 长，会被硬切，记得提前淡出`);
   }
   const ff = spawn(findFfmpeg(), [
-    "-y", "-f", "image2pipe", "-framerate", String(FPS), "-i", "-", ...audioArgs,
+    "-y", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "-", ...audioArgs, // 写明 mjpeg：首帧近乎空白时 ffmpeg 自己认不出来
     // 截图是 JPEG（bt601 全范围），转成高清视频标准的 bt709 有限范围并打上标记，否则部分播放器会偏色
     "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709",
     "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
@@ -163,19 +158,21 @@ const framesDir = opt("--frames");
   ], { stdio: ["pipe", "ignore", "pipe"] });
   let ffErr = "";
   ff.stderr.on("data", (d) => (ffErr = (ffErr + d).slice(-4000)));
-  const closed = new Promise((r) => ff.on("close", r));
+  let ended = false;
+  const closed = new Promise((r) => ff.on("close", (c) => { ended = true; r(c); }));
+  ff.stdin.on("error", () => {}); // ffmpeg 提前退出时管道会断，原因在它自己的报错里，下面统一处理
 
-  for (let i = 0; i < total; i++) {
+  for (let i = 0; i < total && !ended; i++) {
     await seek(i / FPS);
     const buf = await page.screenshot({ type: "jpeg", quality: 95 });
-    if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once("drain", r));
+    if (!ff.stdin.write(buf)) await Promise.race([new Promise((r) => ff.stdin.once("drain", r)), closed]); // ffmpeg 退出后不会再有 drain
     progress(i);
   }
   ff.stdin.end();
   const code = await closed;
   await closeBrowser(browser);
   if (code !== 0) {
-    console.error(ffErr);
+    console.error("\nffmpeg 出错：\n" + ffErr);
     process.exit(1);
   }
   console.log(`\n完成：${out}（${((Date.now() - t0) / 1000).toFixed(0)} 秒）`);

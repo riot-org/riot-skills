@@ -199,7 +199,7 @@ M.syncVideo($("#clip"), lt - s.inStart);   // 场景一开始就从素材第 0 �
 M.syncVideo($("#clip"), (lt - s.inStart) * 0.5); // 半速
 ```
 
-素材先用 ffmpeg 转成 H.264 MP4 或 VP9 WebM；渲染用 Google Chrome（Chromium 不支持 H.264）。
+素材先用 ffmpeg 转成 H.264 MP4 或 VP9 WebM；渲染脚本会自己挑能放 H.264 的浏览器。
 
 ## 底层工具
 
